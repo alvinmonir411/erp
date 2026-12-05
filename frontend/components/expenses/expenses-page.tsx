@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { PageCard } from '@/components/ui/page-card';
 import { useToast } from '@/components/ui/toast-provider';
 import { formatCurrency, formatDate } from '@/lib/utils/format';
-import { getBusinessOverview } from '@/lib/api/analytics';
+import { getBusinessOverview, type BusinessOverviewResponse } from '@/lib/api/analytics';
 import { getRoutes } from '@/lib/api/routes';
 import { getDeliveryPeople } from '@/lib/api/delivery-ops';
 import { getCompanies } from '@/lib/api/companies';
@@ -45,7 +45,7 @@ import {
 export function ExpensesPage() {
   const { error: showErrorToast, success: showSuccessToast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<BusinessOverviewResponse | null>(null);
 
   // Filter options
   const [routes, setRoutes] = useState<any[]>([]);
