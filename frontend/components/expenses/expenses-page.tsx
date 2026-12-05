@@ -458,7 +458,7 @@ export function ExpensesPage() {
               {formatCurrency(companyProfits.totalNetProfit)}
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-teal-700 dark:text-teal-400 font-medium">
-              <span>After Free & Damage deductions</span>
+              <span>After free, damage & operating expenses</span>
             </div>
           </div>
         </div>
@@ -1288,6 +1288,29 @@ export function ExpensesPage() {
               <div className="text-sm font-bold text-gray-900 dark:text-white">
                 Executive Financial & Operational Summary
               </div>
+              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 space-y-3">
+                <div className="font-bold text-sm">Profit & Loss Statement (Selected Period)</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                  <div className="flex justify-between"><span>Net realized sales</span><strong>{formatCurrency(companyProfits.totalSalesAmount)}</strong></div>
+                  <div className="flex justify-between"><span>Cost of goods sold</span><strong>{formatCurrency(companyProfits.totalCostAmount)}</strong></div>
+                  <div className="flex justify-between"><span>Gross profit</span><strong>{formatCurrency(companyProfits.totalGrossProfit)}</strong></div>
+                  <div className="flex justify-between"><span>Free goods cost (at buy price)</span><strong>{formatCurrency(freeItems.totalCost)}</strong></div>
+                  <div className="flex justify-between"><span>Damage loss (at buy price)</span><strong>{formatCurrency(damage.totalLossValue)}</strong></div>
+                  <div className="flex justify-between"><span>Operational expenses</span><strong>{formatCurrency(expenses.totalExpenses)}</strong></div>
+                </div>
+                <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex justify-between text-base"><strong>Net operating profit</strong><strong className={companyProfits.totalNetProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{formatCurrency(companyProfits.totalNetProfit)}</strong></div>
+                <p className="text-[11px] text-gray-500">Inventory and pending dues are live balance snapshots, not period P&amp;L values.</p>
+              </div>
+              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+                <div className="font-bold text-sm mb-3">Daily Operational Expense Trend</div>
+                <div className="space-y-2">
+                  {(charts.expenseTrend || []).map((point: any) => {
+                    const max = Math.max(1, ...(charts.expenseTrend || []).map((item: any) => Number(item.total || 0)));
+                    return <div key={point.date} className="grid grid-cols-[90px_1fr_auto] items-center gap-3 text-xs"><span>{point.date}</span><div className="h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden"><div className="h-full bg-indigo-500" style={{ width: (Math.min(100, Number(point.total || 0) / max * 100)) + '%' }} /></div><strong>{formatCurrency(point.total)}</strong></div>;
+                  })}
+                  {(!charts.expenseTrend || charts.expenseTrend.length === 0) && <div className="text-xs text-gray-400">No expense trend data for this period.</div>}
+                </div>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-3 bg-gray-50 dark:bg-gray-900/60 rounded-lg">
                   <div className="text-xs text-gray-500">Inventory Cost Value</div>
@@ -1330,7 +1353,7 @@ export function ExpensesPage() {
                   <div className="text-base font-bold text-sky-600">{formatCurrency(freeItems.totalCost)}</div>
                 </div>
                 <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-lg border border-indigo-200 dark:border-indigo-900">
-                  <div className="text-xs text-indigo-600 font-semibold">Net Business Worth</div>
+                  <div className="text-xs text-indigo-600 font-semibold">Inventory at Cost (Live Snapshot)</div>
                   <div className="text-base font-extrabold text-indigo-700 dark:text-indigo-300">
                     {formatCurrency(businessHealth.netBusinessWorth)}
                   </div>
