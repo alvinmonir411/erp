@@ -131,18 +131,18 @@ export function ExpensesPage() {
       delete copy.topProducts;
       return copy;
     });
-    const headers = Object.keys(cleanRows[0]).join(',');
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers, ...cleanRows.map((r) => Object.values(r).map((v) => `"${v}"`).join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
+    const escapeCsv = (value: any) => '"' + String(value ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""') + '"';
+    const headers = Object.keys(cleanRows[0]).map(escapeCsv).join(',');
+    const csvContent = [headers, ...cleanRows.map((row) => Object.values(row).map(escapeCsv).join(','))].join('\r\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', objectUrl);
     link.setAttribute('download', `Business_Analytics_${tableName}_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(objectUrl);
     showSuccessToast(`${tableName} exported to CSV successfully`);
   };
 
