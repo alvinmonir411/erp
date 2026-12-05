@@ -90,6 +90,10 @@ export function ExpensesPage() {
 
   const fetchOverviewData = async () => {
     try {
+      if (datePreset === 'custom' && (!startDate || !endDate || startDate > endDate)) {
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
       const queryParams: any = {
         datePreset,
