@@ -956,11 +956,13 @@ export function ExpensesPage() {
                     return (
                       <Fragment key={row.companyId || i}>
                         <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/40 transition">
-                          <td className="py-3 px-3 font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                            <span className="p-1 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
-                              <Building2 className="w-3.5 h-3.5" />
-                            </span>
-                            <span>{row.companyName}</span>
+                          <td className="py-3 px-3 font-bold text-gray-900 dark:text-white">
+                            <div className="flex items-center gap-2">
+                              <span className="p-1 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
+                                <Building2 className="w-3.5 h-3.5" />
+                              </span>
+                              <span>{row.companyName}</span>
+                            </div>
                           </td>
                           <td className="py-3 px-3 text-center">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
