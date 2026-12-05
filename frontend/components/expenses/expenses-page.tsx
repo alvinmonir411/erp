@@ -1228,6 +1228,21 @@ export function ExpensesPage() {
             </table>
           )}
 
+
+          {activeTab === 'collections' && (
+            <table className="w-full text-left text-xs text-gray-700 dark:text-gray-300">
+              <thead className="bg-gray-50 dark:bg-gray-900/60 uppercase font-semibold text-gray-500"><tr>
+                <th className="py-2.5 px-3">Collection Date</th><th className="py-2.5 px-3">Shop</th><th className="py-2.5 px-3">Route ID</th><th className="py-2.5 px-3">Status</th><th className="py-2.5 px-3">Note</th><th className="py-2.5 px-3 text-right">Collected Amount</th>
+              </tr></thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
+                {filteredTableData.map((row: any) => <tr key={row.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                  <td className="py-2.5 px-3">{row.date}</td><td className="py-2.5 px-3 font-semibold">{row.shopName}</td><td className="py-2.5 px-3">{row.routeId ?? '—'}</td><td className="py-2.5 px-3">{row.status}</td><td className="py-2.5 px-3">{row.note}</td><td className="py-2.5 px-3 text-right font-bold text-emerald-600">{formatCurrency(row.amount)}</td>
+                </tr>)}
+                {filteredTableData.length === 0 && <tr><td colSpan={6} className="text-center py-6 text-gray-400">No approved due collection records found.</td></tr>}
+              </tbody>
+            </table>
+          )}
+
           {activeTab === 'sales' && (
             <table className="w-full text-left text-xs text-gray-700 dark:text-gray-300">
               <thead className="bg-gray-50 dark:bg-gray-900/60 uppercase font-semibold text-gray-500">
