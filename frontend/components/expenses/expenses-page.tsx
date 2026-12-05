@@ -162,7 +162,7 @@ export function ExpensesPage() {
     topCompany: null,
     list: [],
   };
-  const collections = data?.collections || { totalCollectedCash: 0, pendingCollection: 0, collectionEfficiencyPct: 0, list: [] };
+  const collections = data?.collections || { totalCollectedCash: 0, batchNetCashDeposited: 0, approvedDueCollections: 0, pendingCollection: 0, collectionEfficiencyPct: 0, list: [] };
   const expenses = data?.expenses || { totalExpenses: 0, vanRent: 0, salary: 0, fuel: 0, food: 0, otherExpenses: 0, breakdownByRoute: [], breakdownByPerson: [], list: [] };
   const freeItems = data?.freeItems || { totalQty: 0, totalCost: 0, list: [] };
   const damage = data?.damage || { totalQty: 0, totalLossValue: 0, list: [] };
@@ -179,18 +179,21 @@ export function ExpensesPage() {
     else if (activeTab === 'damage') list = damage.list || [];
     else if (activeTab === 'inventory') list = inventory.list || [];
     else if (activeTab === 'sales') list = sales.list || [];
-    else if (activeTab === 'collections') list = sales.list || [];
+    else if (activeTab === 'collections') list = collections.list || [];
 
-    if (!tableSearch.trim()) return list;
     const q = tableSearch.toLowerCase().trim();
-    return list.filter((item) =>
-      Object.values(item).some((val) =>
-        typeof val === 'object' && val !== null
-          ? JSON.stringify(val).toLowerCase().includes(q)
-          : String(val).toLowerCase().includes(q),
-      ),
-    );
-  }, [activeTab, tableSearch, companyProfits, expenses, freeItems, damage, inventory, sales]);
+    const searched = q ? list.filter((item) => Object.values(item).some((val) =>
+      typeof val === 'object' && val !== null ? JSON.stringify(val).toLowerCase().includes(q) : String(val).toLowerCase().includes(q),
+    )) : list;
+    if (!sortField) return searched;
+    return [...searched].sort((a, b) => {
+      const left = a?.[sortField]; const right = b?.[sortField];
+      const lv = typeof left === 'number' ? left : String(left ?? '').toLowerCase();
+      const rv = typeof right === 'number' ? right : String(right ?? '').toLowerCase();
+      const cmp = lv < rv ? -1 : lv > rv ? 1 : 0;
+      return sortOrder === 'asc' ? cmp : -cmp;
+    });
+  }, [activeTab, tableSearch, sortField, sortOrder, companyProfits, expenses, freeItems, damage, inventory, sales, collections]);
 
   return (
     <div className="space-y-6 pb-12 print:p-0 print:space-y-4">
