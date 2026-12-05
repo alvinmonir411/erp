@@ -54,7 +54,7 @@ export class AnalyticsService {
     };
 
     if (preset === 'custom') {
-      if (!query.startDate || !query.endDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(query.startDate) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(query.endDate) || query.startDate > query.endDate) {
+      if (!query.startDate || !query.endDate || !/^\d{4}-\d{2}-\d{2}$/.test(query.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(query.endDate) || query.startDate > query.endDate) {
         throw new BadRequestException('Custom date range requires valid startDate and endDate, with startDate on or before endDate.');
       }
       return { startDate: query.startDate, endDate: query.endDate, preset };
@@ -164,7 +164,7 @@ export class AnalyticsService {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
       if (isUuid) {
         batchQb.andWhere('b.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
-      } else if (/^\\d+$/.test(query.deliveryManId)) {
+      } else if (/^\d+$/.test(query.deliveryManId)) {
         batchQb.andWhere('b.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
       } else {
         batchQb.andWhere('1 = 0');
@@ -314,7 +314,7 @@ export class AnalyticsService {
     if (query.deliveryManId) {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
       if (isUuid) orderQb.andWhere('o.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
-      else if (/^\\d+$/.test(query.deliveryManId)) orderQb.andWhere('o.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
+      else if (/^\d+$/.test(query.deliveryManId)) orderQb.andWhere('o.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
       else orderQb.andWhere('1 = 0');
     }
     if (query.companyId) {
@@ -486,7 +486,7 @@ export class AnalyticsService {
     if (query.deliveryManId) {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
       if (isUuid) damageQb.andWhere('(dmg.assignedDeliveryManId = :dId OR damageOrder.assignedDeliveryManId = :dId)', { dId: query.deliveryManId });
-      else if (/^\\d+$/.test(query.deliveryManId)) damageQb.andWhere('damageOrder.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
+      else if (/^\d+$/.test(query.deliveryManId)) damageQb.andWhere('damageOrder.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
       else damageQb.andWhere('1 = 0');
     }
     if (query.productId) damageQb.andWhere('dmg.productId = :pId', { pId: query.productId });
@@ -543,7 +543,7 @@ export class AnalyticsService {
     if (query.deliveryManId) {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
       if (isUuid) orderItemsQb.andWhere('order.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
-      else if (/^\\d+$/.test(query.deliveryManId)) orderItemsQb.andWhere('order.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
+      else if (/^\d+$/.test(query.deliveryManId)) orderItemsQb.andWhere('order.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
       else orderItemsQb.andWhere('1 = 0');
     }
     if (query.companyId) {
