@@ -398,6 +398,15 @@ export class AnalyticsService {
       status: item.status,
       note: item.note || '',
       })),
+      ...orders.filter((order) => this.safeNum(order.collectedAmount) + this.safeNum(order.advancePaid) > 0).map((order) => ({
+        id: `order-cash-${order.id}`,
+        date: order.orderDate,
+        shopName: order.shop?.name || 'N/A',
+        routeId: order.routeId,
+        amount: this.safeNum(order.collectedAmount) + this.safeNum(order.advancePaid),
+        status: 'ORDER_PAYMENT',
+        note: `Order #${order.id} (settlement + advance)`,
+      })),
       ...batches.filter((batch) => this.safeNum(batch.oldDueCollectedAmount) > 0).map((batch) => ({
         id: `batch-old-due-${batch.id}`,
         date: batch.dispatchDate,
