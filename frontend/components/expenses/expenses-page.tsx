@@ -168,7 +168,7 @@ export function ExpensesPage() {
   const damage = data?.damage || { totalQty: 0, totalLossValue: 0, list: [] };
   const businessHealth = data?.businessHealth || { netBusinessWorth: 0, netBusinessAsset: 0, operationalLeakage: 0, leakagePct: 0, status: 'HEALTHY', label: 'Healthy', badgeColor: 'emerald' };
   const insights = data?.insights || [];
-  const charts = data?.charts || { expenseCategoryPie: [], routeWiseExpense: [], deliveryPersonExpense: [], operationalLeakageBreakdown: [], companyProfitBreakdown: [] };
+  const charts = data?.charts || { expenseTrend: [], expenseCategoryPie: [], routeWiseExpense: [], deliveryPersonExpense: [], operationalLeakageBreakdown: [], companyProfitBreakdown: [] };
 
   // Filtered rows for active tab table search
   const filteredTableData = useMemo(() => {
