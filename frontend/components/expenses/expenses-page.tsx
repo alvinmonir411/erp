@@ -859,6 +859,7 @@ export function ExpensesPage() {
               { id: 'damage', label: `⚠️ Damage Loss (${damage.list?.length || 0})` },
               { id: 'inventory', label: `📦 Stock Assets (${inventory.list?.length || 0})` },
               { id: 'sales', label: `💰 Sales (${sales.list?.length || 0})` },
+              { id: 'collections', label: `🏦 Collections (${collections.list?.length || 0})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -888,6 +889,10 @@ export function ExpensesPage() {
                 className="pl-8 pr-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
               />
             </div>
+            <select value={sortField} onChange={(e) => setSortField(e.target.value)} className="px-2 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+              <option value="">Default order</option><option value="date">Date</option><option value="amount">Amount</option><option value="totalValue">Total value</option><option value="lossValue">Loss value</option><option value="payableAmount">Sales amount</option><option value="name">Name</option><option value="productName">Product</option>
+            </select>
+            <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')} className="px-2 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white"><option value="desc">Descending</option><option value="asc">Ascending</option></select>
             <button
               onClick={() => exportToCSV(activeTab, filteredTableData)}
               className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition"
