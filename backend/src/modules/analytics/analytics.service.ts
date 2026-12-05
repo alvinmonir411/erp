@@ -479,11 +479,11 @@ export class AnalyticsService {
       damageQb.andWhere('dmg.createdAt >= :startUtc AND dmg.createdAt < :endExclusiveUtc', { startUtc, endExclusiveUtc });
     }
     if (query.routeId) {
-      damageQb.andWhere('(dmg.routeId = :rId OR route.id = :rId)', { rId: query.routeId });
+      damageQb.andWhere('(dmg.routeId = :rId OR damageOrder.routeId = :rId)', { rId: query.routeId });
     }
     if (query.deliveryManId) {
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
-      if (isUuid) damageQb.andWhere('dmg.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
+      if (isUuid) damageQb.andWhere('(dmg.assignedDeliveryManId = :dId OR damageOrder.assignedDeliveryManId = :dId)', { dId: query.deliveryManId });
       else if (/^\\d+$/.test(query.deliveryManId)) damageQb.andWhere('damageOrder.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
       else damageQb.andWhere('1 = 0');
     }
@@ -573,7 +573,7 @@ export class AnalyticsService {
 
     const companyDamageLossMap = new Map<number, number>();
     damages.forEach((d) => {
-      const cId = d.product?.companyId || 0;
+      const cId = d.product?.companyId || d.companyId || 0;
       const qty = this.safeNum(d.quantity);
       const price = this.safeNum(d.product?.buyPrice);
       const loss = qty * price;
