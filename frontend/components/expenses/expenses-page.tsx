@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { PageCard } from '@/components/ui/page-card';
 import { useToast } from '@/components/ui/toast-provider';
 import { formatCurrency, formatDate } from '@/lib/utils/format';
-import { getBusinessOverview } from '@/lib/api/analytics';
+import { getBusinessOverview, type BusinessOverviewResponse } from '@/lib/api/analytics';
 import { getRoutes } from '@/lib/api/routes';
 import { getDeliveryPeople } from '@/lib/api/delivery-ops';
 import { getCompanies } from '@/lib/api/companies';
@@ -45,7 +45,7 @@ import {
 export function ExpensesPage() {
   const { error: showErrorToast, success: showSuccessToast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<BusinessOverviewResponse | null>(null);
 
   // Filter options
   const [routes, setRoutes] = useState<any[]>([]);
@@ -90,6 +90,10 @@ export function ExpensesPage() {
 
   const fetchOverviewData = async () => {
     try {
+      if (datePreset === 'custom' && (!startDate || !endDate || startDate > endDate)) {
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
       const queryParams: any = {
         datePreset,
@@ -127,18 +131,18 @@ export function ExpensesPage() {
       delete copy.topProducts;
       return copy;
     });
-    const headers = Object.keys(cleanRows[0]).join(',');
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers, ...cleanRows.map((r) => Object.values(r).map((v) => `"${v}"`).join(','))].join('\n');
-
-    const encodedUri = encodeURI(csvContent);
+    const escapeCsv = (value: any) => '"' + String(value ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""') + '"';
+    const headers = Object.keys(cleanRows[0]).map(escapeCsv).join(',');
+    const csvContent = [headers, ...cleanRows.map((row) => Object.values(row).map(escapeCsv).join(','))].join('\r\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const objectUrl = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
+    link.setAttribute('href', objectUrl);
     link.setAttribute('download', `Business_Analytics_${tableName}_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(objectUrl);
     showSuccessToast(`${tableName} exported to CSV successfully`);
   };
 
@@ -158,13 +162,13 @@ export function ExpensesPage() {
     topCompany: null,
     list: [],
   };
-  const collections = data?.collections || { totalCollectedCash: 0, pendingCollection: 0, collectionEfficiencyPct: 0, list: [] };
+  const collections = data?.collections || { totalCollectedCash: 0, batchNetCashDeposited: 0, approvedDueCollections: 0, pendingCollection: 0, collectionEfficiencyPct: 0, list: [] };
   const expenses = data?.expenses || { totalExpenses: 0, vanRent: 0, salary: 0, fuel: 0, food: 0, otherExpenses: 0, breakdownByRoute: [], breakdownByPerson: [], list: [] };
   const freeItems = data?.freeItems || { totalQty: 0, totalCost: 0, list: [] };
   const damage = data?.damage || { totalQty: 0, totalLossValue: 0, list: [] };
   const businessHealth = data?.businessHealth || { netBusinessWorth: 0, netBusinessAsset: 0, operationalLeakage: 0, leakagePct: 0, status: 'HEALTHY', label: 'Healthy', badgeColor: 'emerald' };
   const insights = data?.insights || [];
-  const charts = data?.charts || { expenseCategoryPie: [], routeWiseExpense: [], deliveryPersonExpense: [], operationalLeakageBreakdown: [], companyProfitBreakdown: [] };
+  const charts = data?.charts || { expenseTrend: [], expenseCategoryPie: [], routeWiseExpense: [], deliveryPersonExpense: [], operationalLeakageBreakdown: [], companyProfitBreakdown: [] };
 
   // Filtered rows for active tab table search
   const filteredTableData = useMemo(() => {
@@ -175,18 +179,21 @@ export function ExpensesPage() {
     else if (activeTab === 'damage') list = damage.list || [];
     else if (activeTab === 'inventory') list = inventory.list || [];
     else if (activeTab === 'sales') list = sales.list || [];
-    else if (activeTab === 'collections') list = sales.list || [];
+    else if (activeTab === 'collections') list = collections.list || [];
 
-    if (!tableSearch.trim()) return list;
     const q = tableSearch.toLowerCase().trim();
-    return list.filter((item) =>
-      Object.values(item).some((val) =>
-        typeof val === 'object' && val !== null
-          ? JSON.stringify(val).toLowerCase().includes(q)
-          : String(val).toLowerCase().includes(q),
-      ),
-    );
-  }, [activeTab, tableSearch, companyProfits, expenses, freeItems, damage, inventory, sales]);
+    const searched = q ? list.filter((item) => Object.values(item).some((val) =>
+      typeof val === 'object' && val !== null ? JSON.stringify(val).toLowerCase().includes(q) : String(val).toLowerCase().includes(q),
+    )) : list;
+    if (!sortField) return searched;
+    return [...searched].sort((a, b) => {
+      const left = a?.[sortField]; const right = b?.[sortField];
+      const cmp = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left ?? '').localeCompare(String(right ?? ''), undefined, { numeric: true, sensitivity: 'base' });
+      return sortOrder === 'asc' ? cmp : -cmp;
+    });
+  }, [activeTab, tableSearch, sortField, sortOrder, companyProfits, expenses, freeItems, damage, inventory, sales, collections]);
 
   return (
     <div className="space-y-6 pb-12 print:p-0 print:space-y-4">
@@ -451,7 +458,7 @@ export function ExpensesPage() {
               {formatCurrency(companyProfits.totalNetProfit)}
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-teal-700 dark:text-teal-400 font-medium">
-              <span>After Free & Damage deductions</span>
+              <span>After free, damage & operating expenses</span>
             </div>
           </div>
         </div>
@@ -471,7 +478,7 @@ export function ExpensesPage() {
               {formatCurrency(collections.totalCollectedCash)}
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-gray-500 dark:text-gray-400">
-              <span>Pending Dues:</span>
+              <span>Current Pending Dues:</span>
               <span className="font-semibold text-amber-600 dark:text-amber-400">
                 {formatCurrency(collections.pendingCollection)}
               </span>
@@ -852,6 +859,7 @@ export function ExpensesPage() {
               { id: 'damage', label: `⚠️ Damage Loss (${damage.list?.length || 0})` },
               { id: 'inventory', label: `📦 Stock Assets (${inventory.list?.length || 0})` },
               { id: 'sales', label: `💰 Sales (${sales.list?.length || 0})` },
+              { id: 'collections', label: `🏦 Collections (${collections.list?.length || 0})` },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -881,6 +889,10 @@ export function ExpensesPage() {
                 className="pl-8 pr-3 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white"
               />
             </div>
+            <select value={sortField} onChange={(e) => setSortField(e.target.value)} className="px-2 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
+              <option value="">Default order</option><option value="date">Date</option><option value="amount">Amount</option><option value="totalValue">Total value</option><option value="lossValue">Loss value</option><option value="payableAmount">Sales amount</option><option value="name">Name</option><option value="productName">Product</option>
+            </select>
+            <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as 'asc' | 'desc')} className="px-2 py-1.5 border border-gray-300 dark:border-gray-700 rounded-lg text-xs bg-white dark:bg-gray-900 text-gray-900 dark:text-white"><option value="desc">Descending</option><option value="asc">Ascending</option></select>
             <button
               onClick={() => exportToCSV(activeTab, filteredTableData)}
               className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition"
@@ -933,7 +945,7 @@ export function ExpensesPage() {
                     <th className="py-2.5 px-3 text-right">Product Cost</th>
                     <th className="py-2.5 px-3 text-right">Free & Damage</th>
                     <th className="py-2.5 px-3 text-right">Gross Profit (মোট লাভ)</th>
-                    <th className="py-2.5 px-3 text-right">Net Profit (প্রকৃত লাভ)</th>
+                    <th className="py-2.5 px-3 text-right">Net Product Profit</th>
                     <th className="py-2.5 px-3 text-center">Margin</th>
                     <th className="py-2.5 px-3 text-center">Products</th>
                   </tr>
@@ -944,11 +956,13 @@ export function ExpensesPage() {
                     return (
                       <Fragment key={row.companyId || i}>
                         <tr className="hover:bg-gray-50 dark:hover:bg-gray-700/40 transition">
-                          <td className="py-3 px-3 font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                            <span className="p-1 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
-                              <Building2 className="w-3.5 h-3.5" />
-                            </span>
-                            <span>{row.companyName}</span>
+                          <td className="py-3 px-3 font-bold text-gray-900 dark:text-white">
+                            <div className="flex items-center gap-2">
+                              <span className="p-1 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
+                                <Building2 className="w-3.5 h-3.5" />
+                              </span>
+                              <span>{row.companyName}</span>
+                            </div>
                           </td>
                           <td className="py-3 px-3 text-center">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">
@@ -1216,6 +1230,21 @@ export function ExpensesPage() {
             </table>
           )}
 
+
+          {activeTab === 'collections' && (
+            <table className="w-full text-left text-xs text-gray-700 dark:text-gray-300">
+              <thead className="bg-gray-50 dark:bg-gray-900/60 uppercase font-semibold text-gray-500"><tr>
+                <th className="py-2.5 px-3">Collection Date</th><th className="py-2.5 px-3">Shop</th><th className="py-2.5 px-3">Route ID</th><th className="py-2.5 px-3">Status</th><th className="py-2.5 px-3">Note</th><th className="py-2.5 px-3 text-right">Collected Amount</th>
+              </tr></thead>
+              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
+                {filteredTableData.map((row: any) => <tr key={row.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                  <td className="py-2.5 px-3">{row.date}</td><td className="py-2.5 px-3 font-semibold">{row.shopName}</td><td className="py-2.5 px-3">{row.routeId ?? '—'}</td><td className="py-2.5 px-3">{row.status}</td><td className="py-2.5 px-3">{row.note}</td><td className="py-2.5 px-3 text-right font-bold text-emerald-600">{formatCurrency(row.amount)}</td>
+                </tr>)}
+                {filteredTableData.length === 0 && <tr><td colSpan={6} className="text-center py-6 text-gray-400">No approved due collection records found.</td></tr>}
+              </tbody>
+            </table>
+          )}
+
           {activeTab === 'sales' && (
             <table className="w-full text-left text-xs text-gray-700 dark:text-gray-300">
               <thead className="bg-gray-50 dark:bg-gray-900/60 uppercase font-semibold text-gray-500">
@@ -1261,6 +1290,29 @@ export function ExpensesPage() {
               <div className="text-sm font-bold text-gray-900 dark:text-white">
                 Executive Financial & Operational Summary
               </div>
+              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 space-y-3">
+                <div className="font-bold text-sm">Profit & Loss Statement (Selected Period)</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                  <div className="flex justify-between"><span>Net realized sales</span><strong>{formatCurrency(companyProfits.totalSalesAmount)}</strong></div>
+                  <div className="flex justify-between"><span>Cost of goods sold</span><strong>{formatCurrency(companyProfits.totalCostAmount)}</strong></div>
+                  <div className="flex justify-between"><span>Gross profit</span><strong>{formatCurrency(companyProfits.totalGrossProfit)}</strong></div>
+                  <div className="flex justify-between"><span>Free goods cost (at buy price)</span><strong>{formatCurrency(freeItems.totalCost)}</strong></div>
+                  <div className="flex justify-between"><span>Damage loss (at buy price)</span><strong>{formatCurrency(damage.totalLossValue)}</strong></div>
+                  <div className="flex justify-between"><span>Operational expenses</span><strong>{formatCurrency(expenses.totalExpenses)}</strong></div>
+                </div>
+                <div className="border-t border-gray-200 dark:border-gray-700 pt-3 flex justify-between text-base"><strong>Net operating profit</strong><strong className={companyProfits.totalNetProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}>{formatCurrency(companyProfits.totalNetProfit)}</strong></div>
+                <p className="text-[11px] text-gray-500">Inventory and pending dues are live balance snapshots, not period P&amp;L values.</p>
+              </div>
+              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+                <div className="font-bold text-sm mb-3">Daily Operational Expense Trend</div>
+                <div className="space-y-2">
+                  {(charts.expenseTrend || []).map((point: any) => {
+                    const max = Math.max(1, ...(charts.expenseTrend || []).map((item: any) => Number(item.total || 0)));
+                    return <div key={point.date} className="grid grid-cols-[90px_1fr_auto] items-center gap-3 text-xs"><span>{point.date}</span><div className="h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden"><div className="h-full bg-indigo-500" style={{ width: (Math.min(100, Number(point.total || 0) / max * 100)) + '%' }} /></div><strong>{formatCurrency(point.total)}</strong></div>;
+                  })}
+                  {(!charts.expenseTrend || charts.expenseTrend.length === 0) && <div className="text-xs text-gray-400">No expense trend data for this period.</div>}
+                </div>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-3 bg-gray-50 dark:bg-gray-900/60 rounded-lg">
                   <div className="text-xs text-gray-500">Inventory Cost Value</div>
@@ -1277,7 +1329,7 @@ export function ExpensesPage() {
                   </div>
                 </div>
                 <div className="p-3 bg-teal-50 dark:bg-teal-950/40 rounded-lg border border-teal-200 dark:border-teal-800">
-                  <div className="text-xs text-teal-700 dark:text-teal-400 font-bold">Commercial Net Profit (প্রকৃত লাভ)</div>
+                  <div className="text-xs text-teal-700 dark:text-teal-400 font-bold">Net Operating Profit (প্রকৃত নিট লাভ)</div>
                   <div className="text-base font-extrabold text-teal-600 dark:text-teal-400">
                     {formatCurrency(companyProfits.totalNetProfit)}
                   </div>
@@ -1287,7 +1339,7 @@ export function ExpensesPage() {
                   <div className="text-base font-bold text-emerald-600">{formatCurrency(collections.totalCollectedCash)}</div>
                 </div>
                 <div className="p-3 bg-gray-50 dark:bg-gray-900/60 rounded-lg">
-                  <div className="text-xs text-gray-500">Pending Dues</div>
+                  <div className="text-xs text-gray-500">Current Pending Dues (Live)</div>
                   <div className="text-base font-bold text-amber-600">{formatCurrency(collections.pendingCollection)}</div>
                 </div>
                 <div className="p-3 bg-gray-50 dark:bg-gray-900/60 rounded-lg">
@@ -1303,7 +1355,7 @@ export function ExpensesPage() {
                   <div className="text-base font-bold text-sky-600">{formatCurrency(freeItems.totalCost)}</div>
                 </div>
                 <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 rounded-lg border border-indigo-200 dark:border-indigo-900">
-                  <div className="text-xs text-indigo-600 font-semibold">Net Business Worth</div>
+                  <div className="text-xs text-indigo-600 font-semibold">Inventory at Cost (Live Snapshot)</div>
                   <div className="text-base font-extrabold text-indigo-700 dark:text-indigo-300">
                     {formatCurrency(businessHealth.netBusinessWorth)}
                   </div>

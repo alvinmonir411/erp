@@ -1,13 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, DataSource } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Product } from '../products/entities/product.entity';
 import { Order, OrderItem } from '../orders/entities/order.entity';
+import { OrderStatus } from '../orders/orders.constants';
 import { DispatchBatch } from '../delivery-ops/entities/dispatch-batch.entity';
 import { DispatchBatchExpense } from '../delivery-ops/entities/dispatch-batch-expense.entity';
 import { DamageRecord } from '../delivery-ops/entities/damage-record.entity';
 import { Due } from '../dues/entities/due.entity';
-import { getBDDayRange, getBDTodayString } from '../../common/utils/date.utils';
+import { DueCollection, CollectionStatus } from '../dues/entities/due-collection.entity';
+import { getBDDateRangeForPeriod, getBDTodayString } from '../../common/utils/date.utils';
 
 export interface BusinessOverviewQuery {
   datePreset?: string;
@@ -17,6 +19,7 @@ export interface BusinessOverviewQuery {
   deliveryManId?: string;
   companyId?: number;
   productId?: number;
+  allowedRouteIds?: number[];
 }
 
 @Injectable()
@@ -36,51 +39,48 @@ export class AnalyticsService {
     private readonly damageRepository: Repository<DamageRecord>,
     @InjectRepository(Due)
     private readonly dueRepository: Repository<Due>,
+    @InjectRepository(DueCollection)
+    private readonly dueCollectionRepository: Repository<DueCollection>,
     private readonly dataSource: DataSource,
   ) {}
 
   private parseDateRange(query: BusinessOverviewQuery) {
-    const now = new Date();
-    let startDate: string | undefined = query.startDate;
-    let endDate: string | undefined = query.endDate;
-
     const preset = query.datePreset || 'this_month';
+    const today = getBDTodayString();
+    const shiftDate = (date: string, days: number) => {
+      const value = new Date(`${date}T12:00:00Z`);
+      value.setUTCDate(value.getUTCDate() + days);
+      return value.toISOString().slice(0, 10);
+    };
 
+    if (preset === 'custom') {
+      if (!query.startDate || !query.endDate || !/^\d{4}-\d{2}-\d{2}$/.test(query.startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(query.endDate) || query.startDate > query.endDate) {
+        throw new BadRequestException('Custom date range requires valid startDate and endDate, with startDate on or before endDate.');
+      }
+      return { startDate: query.startDate, endDate: query.endDate, preset };
+    }
+    if (preset === 'all_time') {
+      return { startDate: undefined, endDate: undefined, preset };
+    }
     if (preset === 'today') {
-      const todayStr = getBDTodayString();
-      startDate = todayStr;
-      endDate = todayStr;
-    } else if (preset === 'yesterday') {
-      const yesterday = new Date();
-      yesterday.setDate(now.getDate() - 1);
-      const yStr = yesterday.toISOString().split('T')[0];
-      startDate = yStr;
-      endDate = yStr;
-    } else if (preset === '7days') {
-      const d = new Date();
-      d.setDate(now.getDate() - 7);
-      startDate = d.toISOString().split('T')[0];
-      endDate = now.toISOString().split('T')[0];
-    } else if (preset === '30days') {
-      const d = new Date();
-      d.setDate(now.getDate() - 30);
-      startDate = d.toISOString().split('T')[0];
-      endDate = now.toISOString().split('T')[0];
-    } else if (preset === 'this_month') {
-      const first = new Date(now.getFullYear(), now.getMonth(), 1);
-      startDate = first.toISOString().split('T')[0];
-      endDate = now.toISOString().split('T')[0];
-    } else if (preset === 'last_month') {
-      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const last = new Date(now.getFullYear(), now.getMonth(), 0);
-      startDate = first.toISOString().split('T')[0];
-      endDate = last.toISOString().split('T')[0];
-    } else if (preset === 'all_time') {
-      startDate = undefined;
-      endDate = undefined;
+      return { startDate: today, endDate: today, preset };
+    }
+    if (preset === 'yesterday') {
+      const yesterday = shiftDate(today, -1);
+      return { startDate: yesterday, endDate: yesterday, preset };
+    }
+    if (preset === '7days' || preset === '30days') {
+      const days = preset === '7days' ? 6 : 29;
+      return { startDate: shiftDate(today, -days), endDate: today, preset };
     }
 
-    return { startDate, endDate, preset };
+    const period = preset === 'last_month' ? 'last_month' : 'this_month';
+    const range = getBDDateRangeForPeriod(period);
+    return {
+      startDate: range.startDateStr || undefined,
+      endDate: preset === 'last_month' ? range.endDateStr || undefined : today,
+      preset,
+    };
   }
 
   private safeNum(val: any): number {
@@ -94,7 +94,8 @@ export class AnalyticsService {
     // 1. INVENTORY SUMMARY
     const prodQb = this.productRepository
       .createQueryBuilder('p')
-      .leftJoinAndSelect('p.company', 'company');
+      .leftJoinAndSelect('p.company', 'company')
+      .andWhere('p.isActive = :isActive', { isActive: true });
 
     if (query.companyId) {
       prodQb.andWhere('p.companyId = :cId', { cId: query.companyId });
@@ -110,13 +111,16 @@ export class AnalyticsService {
     let currentStockWorth = 0;
     let lowStockCount = 0;
     let outOfStockCount = 0;
+    let negativeStockCount = 0;
 
     const inventoryList = products.map((p) => {
       const qty = this.safeNum(p.currentStock);
+      const valuedQty = Math.max(0, qty);
       const buyP = this.safeNum(p.buyPrice);
       const saleP = this.safeNum(p.salePrice);
-      const valCost = qty * buyP;
-      const valMarket = qty * saleP;
+      const valCost = valuedQty * buyP;
+      const valMarket = valuedQty * saleP;
+      if (qty < 0) negativeStockCount++;
 
       totalStockQty += qty;
       totalStockValue += valCost;
@@ -145,7 +149,7 @@ export class AnalyticsService {
       .leftJoinAndSelect('b.deliveryPerson', 'deliveryPerson')
       .leftJoinAndSelect('b.assignedDeliveryMan', 'assignedDeliveryMan')
       .leftJoinAndSelect('b.expenses', 'expenses')
-      .leftJoinAndSelect('b.items', 'items');
+      .andWhere("b.status NOT IN ('CANCELLED', 'DRAFT')");
 
     if (startDate && endDate) {
       batchQb.andWhere('b.dispatchDate BETWEEN :startDate AND :endDate', {
@@ -157,13 +161,22 @@ export class AnalyticsService {
       batchQb.andWhere('b.routeId = :rId', { rId: query.routeId });
     }
     if (query.deliveryManId) {
-      batchQb.andWhere(
-        '(b.assignedDeliveryManId = :dId OR b.deliveryPersonId = :dPersonId)',
-        { dId: query.deliveryManId, dPersonId: Number(query.deliveryManId) || 0 },
-      );
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
+      if (isUuid) {
+        batchQb.andWhere('b.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
+      } else if (/^\d+$/.test(query.deliveryManId)) {
+        batchQb.andWhere('b.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
+      } else {
+        batchQb.andWhere('1 = 0');
+      }
     }
     if (query.companyId) {
-      batchQb.andWhere('b.companyId = :cId', { cId: query.companyId });
+      batchQb.andWhere('(b.companyId = :cId OR EXISTS (SELECT 1 FROM dispatch_batch_items dbi INNER JOIN products p ON p.id = dbi."productId" WHERE dbi."batchId" = b.id AND p."companyId" = :cId))', { cId: query.companyId });
+    }
+
+    if (query.allowedRouteIds) {
+      if (query.allowedRouteIds.length === 0) batchQb.andWhere('1 = 0');
+      else batchQb.andWhere('b.routeId IN (:...allowedRouteIds)', { allowedRouteIds: query.allowedRouteIds });
     }
 
     const batches = await batchQb.getMany();
@@ -180,6 +193,8 @@ export class AnalyticsService {
     const dateExpenseMap = new Map<string, { total: number; vanRent: number; salary: number; fuel: number; food: number; other: number }>();
 
     let totalSalesFromBatches = 0;
+    let totalBatchNetCashDeposited = 0;
+    let totalBatchOldDueCollected = 0;
     let totalCollectedCash = 0;
 
     batches.forEach((batch) => {
@@ -275,7 +290,8 @@ export class AnalyticsService {
 
       // Financials from batch
       totalSalesFromBatches += this.safeNum(batch.finalSoldValue || batch.grossDispatchedValue);
-      totalCollectedCash += this.safeNum(batch.totalCollectedAmount);
+      totalBatchNetCashDeposited += this.safeNum(batch.totalCollectedAmount);
+      totalBatchOldDueCollected += this.safeNum(batch.oldDueCollectedAmount);
     });
 
     const grandTotalExpenses = totalVanRent + totalSalary + totalFuel + totalFood + totalOtherExpenses;
@@ -296,15 +312,29 @@ export class AnalyticsService {
       orderQb.andWhere('o.routeId = :rId', { rId: query.routeId });
     }
     if (query.deliveryManId) {
-      orderQb.andWhere('o.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
+      if (isUuid) orderQb.andWhere('o.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
+      else if (/^\d+$/.test(query.deliveryManId)) orderQb.andWhere('o.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
+      else orderQb.andWhere('1 = 0');
     }
     if (query.companyId) {
-      orderQb.andWhere('o.companyId = :cId', { cId: query.companyId });
+      orderQb.andWhere('(o.companyId = :cId OR EXISTS (SELECT 1 FROM order_items oi INNER JOIN products p ON p.id = oi."productId" WHERE oi."orderId" = o.id AND p."companyId" = :cId))', { cId: query.companyId });
+    }
+    orderQb.andWhere('o.status IN (:...realizedStatuses)', { realizedStatuses: [OrderStatus.SETTLED, OrderStatus.PARTIAL_DUE] });
+
+    if (query.allowedRouteIds) {
+      if (query.allowedRouteIds.length === 0) orderQb.andWhere('1 = 0');
+      else orderQb.andWhere('o.routeId IN (:...allowedRouteIds)', { allowedRouteIds: query.allowedRouteIds });
     }
 
     const orders = await orderQb.getMany();
     const totalOrdersCount = orders.length;
-    const totalSalesAmount = orders.reduce((sum, o) => sum + this.safeNum(o.grandTotal || o.actualSoldAmount), 0);
+    const totalSalesAmount = orders.reduce((sum, o) => sum + this.safeNum(o.actualSoldAmount), 0);
+
+    const periodOrderCashCollected = orders.reduce(
+      (sum, order) => sum + this.safeNum(order.collectedAmount) + this.safeNum(order.advancePaid),
+      0,
+    );
 
     const salesList = orders.map((o) => ({
       id: o.id,
@@ -313,21 +343,83 @@ export class AnalyticsService {
       shopName: o.shop?.name || 'N/A',
       routeName: o.route?.name || 'N/A',
       totalAmount: this.safeNum(o.grandTotal),
-      payableAmount: this.safeNum(o.grandTotal || o.actualSoldAmount),
+      payableAmount: this.safeNum(o.actualSoldAmount),
       status: o.status,
     }));
 
     // 4. DUES & COLLECTIONS
-    const duesQb = this.dueRepository.createQueryBuilder('d').leftJoinAndSelect('d.shop', 'shop');
-    if (query.routeId) {
-      duesQb.andWhere('d.routeId = :rId', { rId: query.routeId });
+    const duesQb = this.dueRepository.createQueryBuilder('d')
+      .leftJoinAndSelect('d.shop', 'shop')
+      .leftJoin('d.order', 'dueOrder')
+      .leftJoin('dueOrder.items', 'dueItem')
+      .leftJoin('dueItem.product', 'dueProduct');
+    // Pending due is a current balance snapshot, so it intentionally ignores the selected period.
+    if (query.routeId) duesQb.andWhere('d.routeId = :rId', { rId: query.routeId });
+    if (query.companyId) duesQb.andWhere('(dueOrder.companyId = :cId OR dueProduct.companyId = :cId)', { cId: query.companyId });
+    if (query.productId) duesQb.andWhere('dueItem.productId = :pId', { pId: query.productId });
+    if (query.allowedRouteIds) {
+      if (query.allowedRouteIds.length === 0) duesQb.andWhere('1 = 0');
+      else duesQb.andWhere('d.routeId IN (:...allowedRouteIds)', { allowedRouteIds: query.allowedRouteIds });
     }
+
     const dues = await duesQb.getMany();
     const pendingCollection = dues.reduce((sum, d) => sum + this.safeNum(d.remainingDue), 0);
-    const collectionEfficiencyPct = Math.min(
-      100,
-      Math.round(((totalCollectedCash || Math.max(0, totalSalesAmount - pendingCollection)) / Math.max(1, totalSalesAmount || totalCollectedCash + pendingCollection)) * 100),
-    );
+
+    const dueCollectionsQb = this.dueCollectionRepository
+      .createQueryBuilder('collection')
+      .leftJoinAndSelect('collection.shop', 'collectionShop')
+      .leftJoin('collection.order', 'collectionOrder')
+      .leftJoin('collectionOrder.items', 'collectionItem')
+      .leftJoin('collectionItem.product', 'collectionProduct')
+      .where('collection.status = :approvedStatus', { approvedStatus: CollectionStatus.APPROVED });
+    if (startDate && endDate) {
+      dueCollectionsQb.andWhere('collection.collectionDate BETWEEN :startDate AND :endDate', { startDate, endDate });
+    }
+    if (query.routeId) dueCollectionsQb.andWhere('collection.routeId = :rId', { rId: query.routeId });
+    if (query.companyId) dueCollectionsQb.andWhere('(collectionOrder.companyId = :cId OR collectionProduct.companyId = :cId)', { cId: query.companyId });
+    if (query.productId) dueCollectionsQb.andWhere('collectionItem.productId = :pId', { pId: query.productId });
+    if (query.allowedRouteIds) {
+      if (query.allowedRouteIds.length === 0) dueCollectionsQb.andWhere('1 = 0');
+      else dueCollectionsQb.andWhere('collection.routeId IN (:...allowedRouteIds)', { allowedRouteIds: query.allowedRouteIds });
+    }
+    const dueCollections = await dueCollectionsQb.getMany();
+    const approvedDueCollections = dueCollections.reduce((sum, item) => sum + this.safeNum(item.collectedAmount), 0);
+    // Use order-level gross receipts plus approved standalone due collections.
+    // Batch net deposits are exposed separately because they already subtract route expenses
+    // and may include older dues.
+    totalCollectedCash = periodOrderCashCollected + approvedDueCollections + totalBatchOldDueCollected;
+    const dueCollectionsList = [
+      ...dueCollections.map((item) => ({
+      id: item.id,
+      date: item.collectionDate,
+      shopName: item.shop?.name || 'N/A',
+      routeId: item.routeId,
+      amount: this.safeNum(item.collectedAmount),
+      status: item.status,
+      note: item.note || '',
+      })),
+      ...orders.filter((order) => this.safeNum(order.collectedAmount) + this.safeNum(order.advancePaid) > 0).map((order) => ({
+        id: `order-cash-${order.id}`,
+        date: order.orderDate,
+        shopName: order.shop?.name || 'N/A',
+        routeId: order.routeId,
+        amount: this.safeNum(order.collectedAmount) + this.safeNum(order.advancePaid),
+        status: 'ORDER_PAYMENT',
+        note: `Order #${order.id} (settlement + advance)`,
+      })),
+      ...batches.filter((batch) => this.safeNum(batch.oldDueCollectedAmount) > 0).map((batch) => ({
+        id: `batch-old-due-${batch.id}`,
+        date: batch.dispatchDate,
+        shopName: 'Previous dues collected in dispatch batch',
+        routeId: batch.routeId,
+        amount: this.safeNum(batch.oldDueCollectedAmount),
+        status: 'BATCH_SETTLED',
+        note: batch.batchNo,
+      })),
+    ];
+    const collectionEfficiencyPct = totalSalesAmount > 0
+      ? Math.min(100, Math.round((periodOrderCashCollected / totalSalesAmount) * 100))
+      : 0;
 
     // 5. FREE ITEMS SUMMARY
     const freeQb = this.orderItemRepository
@@ -336,7 +428,8 @@ export class AnalyticsService {
       .leftJoinAndSelect('fi.order', 'order')
       .leftJoinAndSelect('order.shop', 'shop')
       .leftJoinAndSelect('order.route', 'route')
-      .where('fi.freeQuantity > 0');
+      .where('fi.freeQuantity > 0')
+      .andWhere("order.status <> 'CANCELLED'");
 
     if (startDate && endDate) {
       freeQb.andWhere('order.orderDate BETWEEN :startDate AND :endDate', {
@@ -350,8 +443,12 @@ export class AnalyticsService {
     if (query.deliveryManId) {
       freeQb.andWhere('order.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
     }
-    if (query.productId) {
-      freeQb.andWhere('fi.productId = :pId', { pId: query.productId });
+    if (query.productId) freeQb.andWhere('fi.productId = :pId', { pId: query.productId });
+    if (query.companyId) freeQb.andWhere('(product.companyId = :cId OR order.companyId = :cId)', { cId: query.companyId });
+
+    if (query.allowedRouteIds) {
+      if (query.allowedRouteIds.length === 0) freeQb.andWhere('1 = 0');
+      else freeQb.andWhere('order.routeId IN (:...allowedRouteIds)', { allowedRouteIds: query.allowedRouteIds });
     }
 
     const freeItems = await freeQb.getMany();
@@ -360,7 +457,7 @@ export class AnalyticsService {
 
     const freeItemsList = freeItems.map((fi) => {
       const netQty = Math.max(0, this.safeNum(fi.freeQuantity) - this.safeNum(fi.returnedFreeQuantity));
-      const unitPrice = this.safeNum(fi.product?.salePrice || fi.product?.buyPrice);
+      const unitPrice = this.safeNum(fi.product?.buyPrice);
       const val = netQty * unitPrice;
 
       totalFreeQty += netQty;
@@ -384,22 +481,29 @@ export class AnalyticsService {
       .leftJoinAndSelect('dmg.product', 'product')
       .leftJoinAndSelect('dmg.route', 'route')
       .leftJoinAndSelect('dmg.shop', 'shop')
-      .leftJoinAndSelect('dmg.assignedDeliveryMan', 'assignedDeliveryMan');
+      .leftJoinAndSelect('dmg.assignedDeliveryMan', 'assignedDeliveryMan')
+      .leftJoinAndSelect('dmg.order', 'damageOrder');
 
     if (startDate && endDate) {
-      damageQb.andWhere('DATE(dmg.createdAt) BETWEEN :startDate AND :endDate', {
-        startDate,
-        endDate,
-      });
+      const startUtc = new Date(`${startDate}T00:00:00+06:00`);
+      const endExclusiveUtc = new Date(new Date(`${endDate}T00:00:00+06:00`).getTime() + 24 * 60 * 60 * 1000);
+      damageQb.andWhere('dmg.createdAt >= :startUtc AND dmg.createdAt < :endExclusiveUtc', { startUtc, endExclusiveUtc });
     }
     if (query.routeId) {
-      damageQb.andWhere('(dmg.routeId = :rId OR route.id = :rId)', { rId: query.routeId });
+      damageQb.andWhere('(dmg.routeId = :rId OR damageOrder.routeId = :rId)', { rId: query.routeId });
     }
     if (query.deliveryManId) {
-      damageQb.andWhere('(dmg.assignedDeliveryManId = :dId)', { dId: query.deliveryManId });
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
+      if (isUuid) damageQb.andWhere('(dmg.assignedDeliveryManId = :dId OR damageOrder.assignedDeliveryManId = :dId)', { dId: query.deliveryManId });
+      else if (/^\d+$/.test(query.deliveryManId)) damageQb.andWhere('damageOrder.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
+      else damageQb.andWhere('1 = 0');
     }
-    if (query.productId) {
-      damageQb.andWhere('dmg.productId = :pId', { pId: query.productId });
+    if (query.productId) damageQb.andWhere('dmg.productId = :pId', { pId: query.productId });
+    if (query.companyId) damageQb.andWhere('(dmg.companyId = :cId OR product.companyId = :cId OR damageOrder.companyId = :cId)', { cId: query.companyId });
+
+    if (query.allowedRouteIds) {
+      if (query.allowedRouteIds.length === 0) damageQb.andWhere('1 = 0');
+      else damageQb.andWhere('dmg.routeId IN (:...allowedRouteIds)', { allowedRouteIds: query.allowedRouteIds });
     }
 
     const damages = await damageQb.getMany();
@@ -408,7 +512,7 @@ export class AnalyticsService {
 
     const damageList = damages.map((d) => {
       const qty = this.safeNum(d.quantity);
-      const price = this.safeNum(d.product?.salePrice || d.product?.buyPrice);
+      const price = this.safeNum(d.product?.buyPrice);
       const loss = qty * price;
 
       totalDamageQty += qty;
@@ -434,7 +538,7 @@ export class AnalyticsService {
       .leftJoinAndSelect('product.company', 'productCompany')
       .leftJoinAndSelect('item.order', 'order')
       .leftJoinAndSelect('order.company', 'orderCompany')
-      .where("order.status <> 'CANCELLED'");
+      .where('order.status IN (:...realizedStatuses)', { realizedStatuses: [OrderStatus.SETTLED, OrderStatus.PARTIAL_DUE] });
 
     if (startDate && endDate) {
       orderItemsQb.andWhere('order.orderDate BETWEEN :startDate AND :endDate', {
@@ -446,7 +550,10 @@ export class AnalyticsService {
       orderItemsQb.andWhere('order.routeId = :rId', { rId: query.routeId });
     }
     if (query.deliveryManId) {
-      orderItemsQb.andWhere('order.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.deliveryManId);
+      if (isUuid) orderItemsQb.andWhere('order.assignedDeliveryManId = :dId', { dId: query.deliveryManId });
+      else if (/^\d+$/.test(query.deliveryManId)) orderItemsQb.andWhere('order.deliveryPersonId = :dPersonId', { dPersonId: Number(query.deliveryManId) });
+      else orderItemsQb.andWhere('1 = 0');
     }
     if (query.companyId) {
       orderItemsQb.andWhere(
@@ -458,6 +565,11 @@ export class AnalyticsService {
       orderItemsQb.andWhere('item.productId = :pId', { pId: query.productId });
     }
 
+    if (query.allowedRouteIds) {
+      if (query.allowedRouteIds.length === 0) orderItemsQb.andWhere('1 = 0');
+      else orderItemsQb.andWhere('order.routeId IN (:...allowedRouteIds)', { allowedRouteIds: query.allowedRouteIds });
+    }
+
     const orderItems = await orderItemsQb.getMany();
 
     // Map company free items and damages
@@ -465,16 +577,16 @@ export class AnalyticsService {
     freeItems.forEach((fi) => {
       const cId = fi.product?.companyId || fi.order?.companyId || 0;
       const netQty = Math.max(0, this.safeNum(fi.freeQuantity) - this.safeNum(fi.returnedFreeQuantity));
-      const unitPrice = this.safeNum(fi.product?.buyPrice || fi.product?.salePrice);
+      const unitPrice = this.safeNum(fi.product?.buyPrice);
       const val = netQty * unitPrice;
       companyFreeCostMap.set(cId, (companyFreeCostMap.get(cId) || 0) + val);
     });
 
     const companyDamageLossMap = new Map<number, number>();
     damages.forEach((d) => {
-      const cId = d.product?.companyId || 0;
+      const cId = d.product?.companyId || d.companyId || 0;
       const qty = this.safeNum(d.quantity);
-      const price = this.safeNum(d.product?.buyPrice || d.product?.salePrice);
+      const price = this.safeNum(d.product?.buyPrice);
       const loss = qty * price;
       companyDamageLossMap.set(cId, (companyDamageLossMap.get(cId) || 0) + loss);
     });
@@ -510,15 +622,16 @@ export class AnalyticsService {
         orderSetByCompany.get(companyId)!.add(item.orderId);
       }
 
-      const soldQty = this.safeNum(item.deliveredPaidQuantity) > 0 
-        ? this.safeNum(item.deliveredPaidQuantity) 
-        : this.safeNum(item.quantity);
-      
+      // A zero delivered quantity is a real full return/damage, not a missing value.
+      const soldQty = Math.max(0, this.safeNum(item.deliveredPaidQuantity));
       const lineTotal = this.safeNum(item.lineTotal);
-      const unitPrice = this.safeNum(item.unitPrice) > 0 
-        ? this.safeNum(item.unitPrice) 
-        : this.safeNum(item.product?.salePrice);
-      const revenue = lineTotal > 0 ? lineTotal : soldQty * unitPrice;
+      const unitPrice = this.safeNum(item.unitPrice) > 0 ? this.safeNum(item.unitPrice) : this.safeNum(item.product?.salePrice);
+      const effectiveUnitPrice = this.safeNum(item.quantity) > 0 ? lineTotal / this.safeNum(item.quantity) : unitPrice;
+      const grossItemRevenue = soldQty * effectiveUnitPrice;
+      const orderSubtotal = this.safeNum(item.order?.subtotal);
+      const invoiceDiscount = this.safeNum(item.order?.discountAmount);
+      const discountFactor = orderSubtotal > 0 ? Math.max(0, 1 - invoiceDiscount / orderSubtotal) : 1;
+      const revenue = grossItemRevenue * discountFactor;
       const buyPrice = this.safeNum(item.product?.buyPrice);
       const cost = soldQty * buyPrice;
       const itemProfit = revenue - cost;
@@ -600,9 +713,13 @@ export class AnalyticsService {
       ? Math.round((overallTotalGrossProfit / overallTotalSalesForProfit) * 1000) / 10
       : 0;
 
+    const totalFreeAndDamageCost = totalFreeCost + totalDamageLoss;
+    const operatingNetProfit = overallTotalGrossProfit - totalFreeAndDamageCost - grandTotalExpenses;
     const companyProfits = {
       totalGrossProfit: overallTotalGrossProfit,
-      totalNetProfit: overallTotalNetProfit,
+      totalNetProfit: operatingNetProfit,
+      totalProductNetProfit: overallTotalNetProfit,
+      totalOperatingExpenses: grandTotalExpenses,
       totalSalesAmount: overallTotalSalesForProfit,
       totalCostAmount: overallTotalCostForProfit,
       overallProfitMarginPct,
@@ -612,10 +729,11 @@ export class AnalyticsService {
 
     // 8. BUSINESS HEALTH CALCULATIONS
     const operationalLeakage = grandTotalExpenses + totalDamageLoss + totalFreeCost;
-    const leakagePct = totalStockValue > 0
-      ? Math.round((operationalLeakage / totalStockValue) * 1000) / 10
+    const leakagePct = totalSalesAmount > 0
+      ? Math.round((operationalLeakage / totalSalesAmount) * 1000) / 10
       : 0;
-    const netBusinessWorth = Math.max(0, totalStockValue - operationalLeakage);
+    // Inventory at cost is a live balance-sheet snapshot, not a period profit metric.
+    const netBusinessWorth = totalStockValue;
     const netBusinessAsset = totalStockValue;
 
     let healthStatus: 'HEALTHY' | 'ATTENTION_NEEDED' | 'HIGH_RISK' | 'CRITICAL' = 'HEALTHY';
@@ -707,7 +825,7 @@ export class AnalyticsService {
     insights.push({
       type: healthStatus === 'HEALTHY' ? 'success' : healthStatus === 'ATTENTION_NEEDED' ? 'warning' : 'danger',
       title: `ব্যবসার বর্তমান স্বাস্থ্য: ${healthLabel}`,
-      description: `মোট লিকুইডেশন/ক্ষতির হার স্টকের ${leakagePct}% (অপারেটিং লিকেজ ৳ ${operationalLeakage.toLocaleString('en-IN')})।`,
+      description: `নির্বাচিত সময়ের বিক্রয়ের তুলনায় অপারেটিং খরচ ও পণ্য ক্ষতির হার ${leakagePct}% (মোট ৳ ${operationalLeakage.toLocaleString('en-IN')})।`,
     });
 
     // 10. CHARTS DATA PREPARATION
@@ -746,6 +864,7 @@ export class AnalyticsService {
         currentStockWorth,
         lowStockCount,
         outOfStockCount,
+        negativeStockCount,
         list: inventoryList,
       },
       sales: {
@@ -756,9 +875,11 @@ export class AnalyticsService {
       companyProfits,
       collections: {
         totalCollectedCash,
+        batchNetCashDeposited: totalBatchNetCashDeposited,
+        approvedDueCollections,
         pendingCollection,
         collectionEfficiencyPct,
-        list: [],
+        list: dueCollectionsList,
       },
       expenses: {
         totalExpenses: grandTotalExpenses,
