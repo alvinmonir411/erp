@@ -945,7 +945,7 @@ export function ExpensesPage() {
                     <th className="py-2.5 px-3 text-right">Product Cost</th>
                     <th className="py-2.5 px-3 text-right">Free & Damage</th>
                     <th className="py-2.5 px-3 text-right">Gross Profit (মোট লাভ)</th>
-                    <th className="py-2.5 px-3 text-right">Net Profit (প্রকৃত লাভ)</th>
+                    <th className="py-2.5 px-3 text-right">Net Product Profit</th>
                     <th className="py-2.5 px-3 text-center">Margin</th>
                     <th className="py-2.5 px-3 text-center">Products</th>
                   </tr>
@@ -1327,7 +1327,7 @@ export function ExpensesPage() {
                   </div>
                 </div>
                 <div className="p-3 bg-teal-50 dark:bg-teal-950/40 rounded-lg border border-teal-200 dark:border-teal-800">
-                  <div className="text-xs text-teal-700 dark:text-teal-400 font-bold">Commercial Net Profit (প্রকৃত লাভ)</div>
+                  <div className="text-xs text-teal-700 dark:text-teal-400 font-bold">Net Operating Profit (প্রকৃত নিট লাভ)</div>
                   <div className="text-base font-extrabold text-teal-600 dark:text-teal-400">
                     {formatCurrency(companyProfits.totalNetProfit)}
                   </div>
