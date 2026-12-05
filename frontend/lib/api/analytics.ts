@@ -1,7 +1,7 @@
 import { apiRequest } from './client';
 
 export interface BusinessOverviewRow {
-  id: number | string;
+  id?: number | string;
   [key: string]: unknown;
 }
 
@@ -34,7 +34,7 @@ export interface BusinessOverviewResponse {
     totalSalesAmount: number;
     totalCostAmount: number;
     overallProfitMarginPct: number;
-    topCompany: Record<string, unknown> | null;
+    topCompany: any | null;
     list: BusinessOverviewRow[];
   };
   collections: {
