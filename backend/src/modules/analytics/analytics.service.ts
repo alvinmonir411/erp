@@ -111,13 +111,16 @@ export class AnalyticsService {
     let currentStockWorth = 0;
     let lowStockCount = 0;
     let outOfStockCount = 0;
+    let negativeStockCount = 0;
 
     const inventoryList = products.map((p) => {
       const qty = this.safeNum(p.currentStock);
+      const valuedQty = Math.max(0, qty);
       const buyP = this.safeNum(p.buyPrice);
       const saleP = this.safeNum(p.salePrice);
-      const valCost = qty * buyP;
-      const valMarket = qty * saleP;
+      const valCost = valuedQty * buyP;
+      const valMarket = valuedQty * saleP;
+      if (qty < 0) negativeStockCount++;
 
       totalStockQty += qty;
       totalStockValue += valCost;
@@ -853,6 +856,7 @@ export class AnalyticsService {
         currentStockWorth,
         lowStockCount,
         outOfStockCount,
+        negativeStockCount,
         list: inventoryList,
       },
       sales: {
