@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Product } from '../products/entities/product.entity';
@@ -54,12 +54,10 @@ export class AnalyticsService {
     };
 
     if (preset === 'custom') {
-      // An incomplete custom range must never silently become an all-time report.
-      return {
-        startDate: query.startDate || undefined,
-        endDate: query.endDate || undefined,
-        preset,
-      };
+      if (!query.startDate || !query.endDate || !/^\\d{4}-\\d{2}-\\d{2}$/.test(query.startDate) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(query.endDate) || query.startDate > query.endDate) {
+        throw new BadRequestException('Custom date range requires valid startDate and endDate, with startDate on or before endDate.');
+      }
+      return { startDate: query.startDate, endDate: query.endDate, preset };
     }
     if (preset === 'all_time') {
       return { startDate: undefined, endDate: undefined, preset };
@@ -170,7 +168,7 @@ export class AnalyticsService {
       }
     }
     if (query.companyId) {
-      batchQb.andWhere('b.companyId = :cId', { cId: query.companyId });
+      batchQb.andWhere('(b.companyId = :cId OR EXISTS (SELECT 1 FROM dispatch_batch_items dbi INNER JOIN products p ON p.id = dbi."productId" WHERE dbi."batchId" = b.id AND p."companyId" = :cId))', { cId: query.companyId });
     }
 
     if (query.allowedRouteIds) {
