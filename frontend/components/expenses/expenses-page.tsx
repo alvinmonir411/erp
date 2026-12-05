@@ -478,7 +478,7 @@ export function ExpensesPage() {
               {formatCurrency(collections.totalCollectedCash)}
             </div>
             <div className="flex items-center justify-between mt-1 text-xs text-gray-500 dark:text-gray-400">
-              <span>Pending Dues:</span>
+              <span>Current Pending Dues:</span>
               <span className="font-semibold text-amber-600 dark:text-amber-400">
                 {formatCurrency(collections.pendingCollection)}
               </span>
@@ -1339,7 +1339,7 @@ export function ExpensesPage() {
                   <div className="text-base font-bold text-emerald-600">{formatCurrency(collections.totalCollectedCash)}</div>
                 </div>
                 <div className="p-3 bg-gray-50 dark:bg-gray-900/60 rounded-lg">
-                  <div className="text-xs text-gray-500">Pending Dues</div>
+                  <div className="text-xs text-gray-500">Current Pending Dues (Live)</div>
                   <div className="text-base font-bold text-amber-600">{formatCurrency(collections.pendingCollection)}</div>
                 </div>
                 <div className="p-3 bg-gray-50 dark:bg-gray-900/60 rounded-lg">
