@@ -188,9 +188,9 @@ export function ExpensesPage() {
     if (!sortField) return searched;
     return [...searched].sort((a, b) => {
       const left = a?.[sortField]; const right = b?.[sortField];
-      const lv = typeof left === 'number' ? left : String(left ?? '').toLowerCase();
-      const rv = typeof right === 'number' ? right : String(right ?? '').toLowerCase();
-      const cmp = lv < rv ? -1 : lv > rv ? 1 : 0;
+      const cmp = typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left ?? '').localeCompare(String(right ?? ''), undefined, { numeric: true, sensitivity: 'base' });
       return sortOrder === 'asc' ? cmp : -cmp;
     });
   }, [activeTab, tableSearch, sortField, sortOrder, companyProfits, expenses, freeItems, damage, inventory, sales, collections]);
