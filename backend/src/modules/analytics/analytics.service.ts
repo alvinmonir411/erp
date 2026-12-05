@@ -191,6 +191,7 @@ export class AnalyticsService {
 
     let totalSalesFromBatches = 0;
     let totalBatchNetCashDeposited = 0;
+    let totalBatchOldDueCollected = 0;
     let totalCollectedCash = 0;
 
     batches.forEach((batch) => {
@@ -287,6 +288,7 @@ export class AnalyticsService {
       // Financials from batch
       totalSalesFromBatches += this.safeNum(batch.finalSoldValue || batch.grossDispatchedValue);
       totalBatchNetCashDeposited += this.safeNum(batch.totalCollectedAmount);
+      totalBatchOldDueCollected += this.safeNum(batch.oldDueCollectedAmount);
     });
 
     const grandTotalExpenses = totalVanRent + totalSalary + totalFuel + totalFood + totalOtherExpenses;
@@ -382,8 +384,9 @@ export class AnalyticsService {
     // Use order-level gross receipts plus approved standalone due collections.
     // Batch net deposits are exposed separately because they already subtract route expenses
     // and may include older dues.
-    totalCollectedCash = periodOrderCashCollected + approvedDueCollections;
-    const dueCollectionsList = dueCollections.map((item) => ({
+    totalCollectedCash = periodOrderCashCollected + approvedDueCollections + totalBatchOldDueCollected;
+    const dueCollectionsList = [
+      ...dueCollections.map((item) => ({
       id: item.id,
       date: item.collectionDate,
       shopName: item.shop?.name || 'N/A',
@@ -391,7 +394,17 @@ export class AnalyticsService {
       amount: this.safeNum(item.collectedAmount),
       status: item.status,
       note: item.note || '',
-    }));
+      })),
+      ...batches.filter((batch) => this.safeNum(batch.oldDueCollectedAmount) > 0).map((batch) => ({
+        id: `batch-old-due-${batch.id}`,
+        date: batch.dispatchDate,
+        shopName: 'Previous dues collected in dispatch batch',
+        routeId: batch.routeId,
+        amount: this.safeNum(batch.oldDueCollectedAmount),
+        status: 'BATCH_SETTLED',
+        note: batch.batchNo,
+      })),
+    ];
     const collectionEfficiencyPct = Math.min(
       100,
       Math.round(((totalCollectedCash || Math.max(0, totalSalesAmount - pendingCollection)) / Math.max(1, totalSalesAmount || totalCollectedCash + pendingCollection)) * 100),
