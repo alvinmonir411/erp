@@ -353,7 +353,7 @@ export class AnalyticsService {
       .leftJoin('d.order', 'dueOrder')
       .leftJoin('dueOrder.items', 'dueItem')
       .leftJoin('dueItem.product', 'dueProduct');
-    if (startDate && endDate) duesQb.andWhere('d.dueDate BETWEEN :startDate AND :endDate', { startDate, endDate });
+    // Pending due is a current balance snapshot, so it intentionally ignores the selected period.
     if (query.routeId) duesQb.andWhere('d.routeId = :rId', { rId: query.routeId });
     if (query.companyId) duesQb.andWhere('(dueOrder.companyId = :cId OR dueProduct.companyId = :cId)', { cId: query.companyId });
     if (query.productId) duesQb.andWhere('dueItem.productId = :pId', { pId: query.productId });
@@ -408,10 +408,9 @@ export class AnalyticsService {
         note: batch.batchNo,
       })),
     ];
-    const collectionEfficiencyPct = Math.min(
-      100,
-      Math.round(((totalCollectedCash || Math.max(0, totalSalesAmount - pendingCollection)) / Math.max(1, totalSalesAmount || totalCollectedCash + pendingCollection)) * 100),
-    );
+    const collectionEfficiencyPct = totalSalesAmount > 0
+      ? Math.min(100, Math.round((periodOrderCashCollected / totalSalesAmount) * 100))
+      : 0;
 
     // 5. FREE ITEMS SUMMARY
     const freeQb = this.orderItemRepository
