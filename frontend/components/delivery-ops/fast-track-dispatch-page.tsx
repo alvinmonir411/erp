@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -72,6 +73,204 @@ type FastTrackSnapshot = {
 
 const FAST_TRACK_DRAFT_KEY = 'fast_track_dispatch_draft_v1';
 const FAST_TRACK_LAST_DISPATCH_KEY = 'fast_track_dispatch_last_v1';
+
+interface ProductSearchInputProps {
+  line: OrderLine;
+  products: Product[];
+  stockMap: Record<number, number>;
+  placeholder?: string;
+  compact?: boolean;
+  onSearchChange: (value: string) => void;
+  onOpen: () => void;
+  onClose: () => void;
+  onSelect: (product: Product) => void;
+}
+
+/**
+ * Product search input with a document.body portal dropdown so table/card overflow rules never clip results.
+ */
+function ProductSearchInput({
+  line,
+  products,
+  stockMap,
+  placeholder = 'Search or select product...',
+  compact = true,
+  onSearchChange,
+  onOpen,
+  onClose,
+  onSelect,
+}: ProductSearchInputProps) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!line.showResults) return;
+
+    const syncPosition = () => {
+      const anchor = anchorRef.current;
+      const menu = menuRef.current;
+      if (!anchor || !menu) return;
+
+      const rect = anchor.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) {
+        menu.style.display = 'none';
+        return;
+      }
+
+      menu.style.display = 'block';
+      const margin = 12;
+      const spaceBelow = window.innerHeight - rect.bottom - margin;
+      const spaceAbove = rect.top - margin;
+      const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+      const dropdownWidth = Math.min(Math.max(rect.width, 320), window.innerWidth - margin * 2);
+      const left = Math.min(Math.max(margin, rect.left), window.innerWidth - dropdownWidth - margin);
+
+      menu.style.left = `${left}px`;
+      menu.style.width = `${dropdownWidth}px`;
+      if (openUpward) {
+        menu.style.top = 'auto';
+        menu.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+        menu.style.maxHeight = `${Math.min(256, Math.max(140, spaceAbove))}px`;
+      } else {
+        menu.style.bottom = 'auto';
+        menu.style.top = `${rect.bottom + 4}px`;
+        menu.style.maxHeight = `${Math.min(256, Math.max(140, spaceBelow))}px`;
+      }
+    };
+
+    syncPosition();
+    window.addEventListener('scroll', syncPosition, true);
+    window.addEventListener('resize', syncPosition);
+    return () => {
+      window.removeEventListener('scroll', syncPosition, true);
+      window.removeEventListener('resize', syncPosition);
+    };
+  }, [line.showResults]);
+
+  const query = (line.searchText || '').toLowerCase();
+  const filteredProducts = useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          p.name.toLowerCase().includes(query) ||
+          p.sku?.toLowerCase().includes(query) ||
+          p.company?.name.toLowerCase().includes(query),
+      ),
+    [products, query],
+  );
+
+  return (
+    <div className="relative product-row-container">
+      <div ref={anchorRef} className="relative">
+        <Search
+          className={`absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 ${
+            compact ? 'w-3.5 h-3.5' : 'w-4 h-4'
+          }`}
+        />
+        <input
+          type="text"
+          placeholder={placeholder}
+          className={
+            compact
+              ? 'w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition shadow-2xs'
+              : 'w-full rounded-2xl border border-slate-200 bg-white pl-9 pr-3 py-2.5 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition'
+          }
+          value={line.productId ? line.productName : line.searchText || ''}
+          onChange={(e) => onSearchChange(e.target.value)}
+          onFocus={onOpen}
+          onClick={onOpen}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              onClose();
+            }
+          }}
+        />
+      </div>
+
+      {line.productId > 0 &&
+        (compact ? (
+          <div className="flex items-center gap-2 mt-1 px-1">
+            <span className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">
+              {line.companyName}
+            </span>
+            <span className="text-[10px] text-slate-400">•</span>
+            <span className="text-[10px] font-bold text-slate-500">
+              Stock: <strong className="text-emerald-600">{stockMap[line.productId] || 0}</strong>
+            </span>
+          </div>
+        ) : (
+          <div className="flex justify-between items-center mt-1.5 px-1">
+            <p className="text-[10px] font-black text-indigo-700 uppercase">{line.companyName}</p>
+            <p className="text-xs font-black text-slate-900">{formatCurrency(line.unitPrice)}</p>
+          </div>
+        ))}
+
+      {line.showResults &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: 'fixed',
+              zIndex: 9999,
+              display: 'none',
+            }}
+            className="product-row-container overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl"
+          >
+            {filteredProducts.length === 0 ? (
+              <div className="p-3 text-center text-xs text-slate-400 font-bold">No products found</div>
+            ) : (
+              filteredProducts.map((p) => {
+                const stock = stockMap[p.id] || 0;
+                const isOutOfStock = stock <= 0;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={isOutOfStock}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      if (isOutOfStock) return;
+                      onSelect(p);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition border-b border-slate-50 last:border-0 ${
+                      isOutOfStock
+                        ? 'opacity-40 cursor-not-allowed bg-slate-50'
+                        : 'hover:bg-indigo-50/50 cursor-pointer'
+                    }`}
+                  >
+                    <div className="flex-1 pr-2">
+                      <div className="font-bold text-slate-900">{p.name}</div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] font-black uppercase text-slate-400">
+                          {p.company?.name}
+                        </span>
+                        <span
+                          className={`text-[9px] font-black px-1.5 py-0.5 rounded-md ${
+                            isOutOfStock
+                              ? 'bg-rose-50 text-rose-600 border border-rose-200'
+                              : stock <= 10
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          }`}
+                        >
+                          Stock: {stock}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-black text-slate-900">{formatCurrency(p.salePrice)}</p>
+                    </div>
+                  </button>
+                );
+              })
+            )}
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
 
 export function FastTrackDispatchPage() {
   const router = useRouter();
@@ -753,118 +952,45 @@ export function FastTrackDispatchPage() {
                     <tr key={idx} className="hover:bg-slate-50/60 transition-colors">
                       {/* Product Search & Select */}
                       <td className="px-6 py-3 relative">
-                        <div className="relative product-row-container">
-                          <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                            <input
-                              type="text"
-                              placeholder="Search or select product..."
-                              className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition shadow-2xs"
-                              value={line.productId ? line.productName : line.searchText || ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                const newLines = [...lines];
-                                newLines[idx] = {
-                                  ...newLines[idx],
-                                  searchText: val,
-                                  showResults: true,
-                                  productId: 0,
-                                };
-                                setLines(newLines);
-                              }}
-                              onFocus={() => {
-                                const newLines = [...lines];
-                                newLines[idx] = { ...newLines[idx], showResults: true };
-                                setLines(newLines);
-                              }}
-                            />
-                          </div>
-
-                          {line.productId > 0 && (
-                            <div className="flex items-center gap-2 mt-1 px-1">
-                              <span className="text-[10px] font-black text-indigo-600 uppercase tracking-wider">
-                                {line.companyName}
-                              </span>
-                              <span className="text-[10px] text-slate-400">•</span>
-                              <span className="text-[10px] font-bold text-slate-500">
-                                Stock: <strong className="text-emerald-600">{stockMap[line.productId] || 0}</strong>
-                              </span>
-                            </div>
-                          )}
-
-                          {line.showResults && (
-                            <div className="absolute left-0 top-full z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-in fade-in slide-in-from-top-1">
-                              {allProducts.filter(
-                                (p) =>
-                                  p.name.toLowerCase().includes((line.searchText || '').toLowerCase()) ||
-                                  p.sku?.toLowerCase().includes((line.searchText || '').toLowerCase()) ||
-                                  p.company?.name.toLowerCase().includes((line.searchText || '').toLowerCase()),
-                              ).length === 0 ? (
-                                <div className="p-3 text-center text-xs text-slate-400 font-bold">No products found</div>
-                              ) : (
-                                allProducts
-                                  .filter(
-                                    (p) =>
-                                      p.name.toLowerCase().includes((line.searchText || '').toLowerCase()) ||
-                                      p.sku?.toLowerCase().includes((line.searchText || '').toLowerCase()) ||
-                                      p.company?.name.toLowerCase().includes((line.searchText || '').toLowerCase()),
-                                  )
-                                  .map((p) => {
-                                    const stock = stockMap[p.id] || 0;
-                                    const isOutOfStock = stock <= 0;
-                                    return (
-                                      <button
-                                        key={p.id}
-                                        type="button"
-                                        disabled={isOutOfStock}
-                                        onMouseDown={(e) => {
-                                          e.preventDefault();
-                                          if (isOutOfStock) return;
-                                          updateLine(idx, {
-                                            productId: p.id,
-                                            productName: p.name,
-                                            unitPrice: p.salePrice,
-                                            showResults: false,
-                                            searchText: p.name,
-                                            companyId: p.companyId,
-                                            companyName: p.company?.name || '',
-                                          });
-                                        }}
-                                        className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition border-b border-slate-50 last:border-0 ${
-                                          isOutOfStock
-                                            ? 'opacity-40 cursor-not-allowed bg-slate-50'
-                                            : 'hover:bg-indigo-50/50 cursor-pointer'
-                                        }`}
-                                      >
-                                        <div className="flex-1 pr-2">
-                                          <div className="font-bold text-slate-900">{p.name}</div>
-                                          <div className="flex items-center gap-2 mt-0.5">
-                                            <span className="text-[10px] font-black uppercase text-slate-400">
-                                              {p.company?.name}
-                                            </span>
-                                            <span
-                                              className={`text-[9px] font-black px-1.5 py-0.2 rounded-md ${
-                                                isOutOfStock
-                                                  ? 'bg-rose-50 text-rose-600 border border-rose-200'
-                                                  : stock <= 10
-                                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                              }`}
-                                            >
-                                              Stock: {stock}
-                                            </span>
-                                          </div>
-                                        </div>
-                                        <div className="text-right">
-                                          <p className="font-black text-slate-900">{formatCurrency(p.salePrice)}</p>
-                                        </div>
-                                      </button>
-                                    );
-                                  })
-                              )}
-                            </div>
-                          )}
-                        </div>
+                        <ProductSearchInput
+                          line={line}
+                          products={allProducts}
+                          stockMap={stockMap}
+                          placeholder="Search or select product..."
+                          compact
+                          onSearchChange={(val) => {
+                            setLines((prev) =>
+                              prev.map((item, i) =>
+                                i === idx
+                                  ? { ...item, searchText: val, showResults: true, productId: 0 }
+                                  : { ...item, showResults: false },
+                              ),
+                            );
+                          }}
+                          onOpen={() => {
+                            setLines((prev) =>
+                              prev.map((item, i) =>
+                                i === idx ? { ...item, showResults: true } : { ...item, showResults: false },
+                              ),
+                            );
+                          }}
+                          onClose={() => {
+                            setLines((prev) =>
+                              prev.map((item, i) => (i === idx ? { ...item, showResults: false } : item)),
+                            );
+                          }}
+                          onSelect={(p) => {
+                            updateLine(idx, {
+                              productId: p.id,
+                              productName: p.name,
+                              unitPrice: p.salePrice,
+                              showResults: false,
+                              searchText: p.name,
+                              companyId: p.companyId,
+                              companyName: p.company?.name || '',
+                            });
+                          }}
+                        />
                       </td>
 
                       {/* Quantity */}
@@ -971,79 +1097,45 @@ export function FastTrackDispatchPage() {
                     </button>
                   </div>
 
-                  <div className="relative product-row-container">
-                    <div className="relative">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        type="text"
-                        placeholder="Search product..."
-                        className="w-full rounded-2xl border border-slate-200 bg-white pl-9 pr-3 py-2.5 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
-                        value={line.productId ? line.productName : line.searchText || ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const newLines = [...lines];
-                          newLines[idx] = {
-                            ...newLines[idx],
-                            searchText: val,
-                            showResults: true,
-                            productId: 0,
-                          };
-                          setLines(newLines);
-                        }}
-                        onFocus={() => {
-                          const newLines = [...lines];
-                          newLines[idx] = { ...newLines[idx], showResults: true };
-                          setLines(newLines);
-                        }}
-                      />
-                    </div>
-
-                    {line.productId > 0 && (
-                      <div className="flex justify-between items-center mt-1.5 px-1">
-                        <p className="text-[10px] font-black text-indigo-700 uppercase">{line.companyName}</p>
-                        <p className="text-xs font-black text-slate-900">{formatCurrency(line.unitPrice)}</p>
-                      </div>
-                    )}
-
-                    {line.showResults && (
-                      <div className="absolute left-0 top-full z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
-                        {allProducts.filter(
-                          (p) =>
-                            p.name.toLowerCase().includes((line.searchText || '').toLowerCase()) ||
-                            p.company?.name.toLowerCase().includes((line.searchText || '').toLowerCase()),
-                        ).map((p) => {
-                          const stock = stockMap[p.id] || 0;
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              disabled={stock <= 0}
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                if (stock <= 0) return;
-                                updateLine(idx, {
-                                  productId: p.id,
-                                  productName: p.name,
-                                  unitPrice: p.salePrice,
-                                  showResults: false,
-                                  searchText: p.name,
-                                  companyId: p.companyId,
-                                  companyName: p.company?.name || '',
-                                });
-                              }}
-                              className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-left border-b border-slate-50 last:border-0 hover:bg-slate-50"
-                            >
-                              <div>
-                                <p className="text-xs font-bold text-slate-900">{p.name}</p>
-                                <p className="text-[10px] text-slate-400">{p.company?.name} • Stock: {stock}</p>
-                              </div>
-                              <p className="text-xs font-black text-slate-900">{formatCurrency(p.salePrice)}</p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                  <ProductSearchInput
+                    line={line}
+                    products={allProducts}
+                    stockMap={stockMap}
+                    placeholder="Search product..."
+                    compact={false}
+                    onSearchChange={(val) => {
+                      setLines((prev) =>
+                        prev.map((item, i) =>
+                          i === idx
+                            ? { ...item, searchText: val, showResults: true, productId: 0 }
+                            : { ...item, showResults: false },
+                        ),
+                      );
+                    }}
+                    onOpen={() => {
+                      setLines((prev) =>
+                        prev.map((item, i) =>
+                          i === idx ? { ...item, showResults: true } : { ...item, showResults: false },
+                        ),
+                      );
+                    }}
+                    onClose={() => {
+                      setLines((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, showResults: false } : item)),
+                      );
+                    }}
+                    onSelect={(p) => {
+                      updateLine(idx, {
+                        productId: p.id,
+                        productName: p.name,
+                        unitPrice: p.salePrice,
+                        showResults: false,
+                        searchText: p.name,
+                        companyId: p.companyId,
+                        companyName: p.company?.name || '',
+                      });
+                    }}
+                  />
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
