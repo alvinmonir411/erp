@@ -18,6 +18,7 @@ import {
   DiscountType,
   OrderStatus,
   ColumnNumericTransformer,
+  NullableNumericTransformer,
 } from '../orders.constants';
 import { DeliveryPerson } from '../../delivery-ops/entities/delivery-person.entity';
 import { User } from '../../users/entities/user.entity';
@@ -243,6 +244,15 @@ export class OrderItem {
     transformer: new ColumnNumericTransformer(),
   })
   unitPrice: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 14,
+    scale: 5,
+    nullable: true,
+    transformer: new NullableNumericTransformer(),
+  })
+  buyPrice?: number | null;
 
   @Column({
     type: 'decimal',

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Brackets } from 'typeorm';
 import { Order, OrderItem } from '../orders/entities/order.entity';
 import { DamageRecord } from '../delivery-ops/entities/damage-record.entity';
+import { Product } from '../products/entities/product.entity';
 import { OrderStatus } from '../orders/orders.constants';
 import { getBDDayRange, isTodayBDDate, getBDTodayString, getBDMonthRange } from '../../common/utils/date.utils';
 import { Role } from '../../common/enums/role.enum';
@@ -103,8 +104,12 @@ export class ReportsService {
     const todayFreeQty = items
       .filter((i) => i.order && isTodayBDDate(i.order.orderDate))
       .reduce((sum, i) => sum + Math.max(0, safeNum(i.freeQuantity) - safeNum(i.returnedFreeQuantity)), 0);
+    const itemSalePrice = (i: OrderItem) =>
+      safeNum(i.unitPrice) > 0
+        ? safeNum(i.unitPrice)
+        : safeNum(i.product?.salePrice);
     const totalFreeValue = items.reduce(
-      (sum, i) => sum + Math.max(0, safeNum(i.freeQuantity) - safeNum(i.returnedFreeQuantity)) * safeNum(i.product?.salePrice),
+      (sum, i) => sum + Math.max(0, safeNum(i.freeQuantity) - safeNum(i.returnedFreeQuantity)) * itemSalePrice(i),
       0,
     );
     const totalOrders = new Set(items.map((i) => i.orderId).filter(Boolean))
@@ -143,7 +148,7 @@ export class ReportsService {
           totalValue: groupItems.reduce(
             (sum, i) =>
               sum +
-              Math.max(0, safeNum(i.freeQuantity) - safeNum(i.returnedFreeQuantity)) * safeNum(i.product?.salePrice || 0),
+              Math.max(0, safeNum(i.freeQuantity) - safeNum(i.returnedFreeQuantity)) * itemSalePrice(i),
             0,
           ),
         }))
@@ -195,8 +200,8 @@ export class ReportsService {
         orderedQty: i.quantity,
         freeQty: Math.max(0, Number(i.freeQuantity) - Number(i.returnedFreeQuantity)),
         unit: i.product?.unit,
-        price: i.product?.salePrice,
-        freeValue: Math.max(0, Number(i.freeQuantity) - Number(i.returnedFreeQuantity)) * Number(i.product?.salePrice || 0),
+        price: itemSalePrice(i),
+        freeValue: Math.max(0, Number(i.freeQuantity) - Number(i.returnedFreeQuantity)) * itemSalePrice(i),
         status: i.order?.status || 'Unknown',
       })),
       companySummary,
@@ -289,8 +294,10 @@ export class ReportsService {
     const todayDamagedQty = items
       .filter((i) => isTodayBDDate(i.createdAt))
       .reduce((sum, i) => sum + safeNum(i.quantity), 0);
+    const damageUnitPrice = (i: DamageRecord) =>
+      safeNum(i.salePrice ?? i.product?.salePrice);
     const totalDamageValue = items.reduce(
-      (sum, i) => sum + safeNum(i.quantity) * safeNum(i.product?.salePrice),
+      (sum, i) => sum + safeNum(i.quantity) * damageUnitPrice(i),
       0,
     );
     const totalOrders = new Set(items.map((i) => i.orderId).filter(Boolean))
@@ -325,7 +332,7 @@ export class ReportsService {
           totalQty: groupItems.reduce((sum, i) => sum + safeNum(i.quantity), 0),
           totalValue: groupItems.reduce(
             (sum, i) =>
-              sum + safeNum(i.quantity) * safeNum(i.product?.salePrice),
+              sum + safeNum(i.quantity) * damageUnitPrice(i),
             0,
           ),
         }))
@@ -376,8 +383,8 @@ export class ReportsService {
         product: i.product?.name,
         damagedQty: i.quantity,
         unit: i.product?.unit,
-        price: i.product?.salePrice,
-        damageValue: Number(i.quantity) * Number(i.product?.salePrice || 0),
+        price: damageUnitPrice(i),
+        damageValue: Number(i.quantity) * damageUnitPrice(i),
         reason: i.reason || 'N/A',
         batchNo: i.batch?.batchNo,
       })),
@@ -399,9 +406,20 @@ export class ReportsService {
     shopId?: number;
     assignedDeliveryManId?: string;
   }) {
+    const product = await this.damageRecordRepository.manager.findOne(Product, {
+      where: { id: dto.productId },
+    });
     const record = this.damageRecordRepository.create({
       productId: dto.productId,
       quantity: dto.quantity,
+      buyPrice:
+        product && product.buyPrice !== undefined && product.buyPrice !== null
+          ? Number(product.buyPrice)
+          : null,
+      salePrice:
+        product && product.salePrice !== undefined && product.salePrice !== null
+          ? Number(product.salePrice)
+          : null,
       reason: dto.reason,
       note: dto.note,
       companyId: dto.companyId,

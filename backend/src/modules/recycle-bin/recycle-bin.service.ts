@@ -275,16 +275,16 @@ export class RecycleBinService {
       await runner.manager.query(
         `
         INSERT INTO "order_items" (
-          "orderId", "productId", "quantity", "freeQuantity", "unitPrice",
+          "orderId", "productId", "quantity", "freeQuantity", "unitPrice", "buyPrice",
           "discountType", "discountValue", "discountAmount", "lineTotal",
           "deliveredPaidQuantity", "deliveredFreeQuantity", "returnedPaidQuantity",
           "returnedFreeQuantity", "damagedPaidQuantity", "damagedFreeQuantity",
           "createdAt", "updatedAt"
         ) VALUES (
-          $1, $2, $3, $4, $5,
-          $6, $7, $8, $9,
-          $10, $11, $12,
-          $13, $14, $15,
+          $1, $2, $3, $4, $5, $6,
+          $7, $8, $9, $10,
+          $11, $12, $13,
+          $14, $15, $16,
           CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
       `,
@@ -294,6 +294,7 @@ export class RecycleBinService {
           oi.quantity || 0,
           oi.freeQuantity || 0,
           oi.unitPrice || 0,
+          oi.buyPrice ?? null,
           oi.discountType || 'FIXED',
           oi.discountValue || 0,
           oi.discountAmount || 0,
@@ -544,16 +545,16 @@ export class RecycleBinService {
         await runner.manager.query(
           `
           INSERT INTO "order_items" (
-            "orderId", "productId", "quantity", "freeQuantity", "unitPrice",
+            "orderId", "productId", "quantity", "freeQuantity", "unitPrice", "buyPrice",
             "discountType", "discountValue", "discountAmount", "lineTotal",
             "deliveredPaidQuantity", "deliveredFreeQuantity", "returnedPaidQuantity",
             "returnedFreeQuantity", "damagedPaidQuantity", "damagedFreeQuantity",
             "createdAt", "updatedAt"
           ) VALUES (
-            $1, $2, $3, $4, $5,
-            $6, $7, $8, $9,
-            $10, $11, $12,
-            $13, $14, $15,
+            $1, $2, $3, $4, $5, $6,
+            $7, $8, $9, $10,
+            $11, $12, $13,
+            $14, $15, $16,
             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
           )
         `,
@@ -563,6 +564,7 @@ export class RecycleBinService {
             oi.quantity || 0,
             oi.freeQuantity || 0,
             oi.unitPrice || 0,
+            oi.buyPrice ?? null,
             oi.discountType || 'FIXED',
             oi.discountValue || 0,
             oi.discountAmount || 0,

@@ -26,3 +26,14 @@ export class ColumnNumericTransformer {
     return parseFloat(data);
   }
 }
+
+export class NullableNumericTransformer {
+  to(data: number | null | undefined): number | null {
+    return data === null || data === undefined ? null : Number(data);
+  }
+  from(data: string | null | undefined): number | null {
+    if (data === null || data === undefined || data === '') return null;
+    const parsed = parseFloat(data);
+    return Number.isNaN(parsed) ? null : parsed;
+  }
+}

@@ -941,10 +941,12 @@ export class AnalyticsService {
             this.safeNum(fi.damagedFreeQuantity),
         );
         const buyPrice = this.safeNum(
-          fi.product?.buyPrice ?? fi.product?.salePrice,
+          fi.buyPrice ?? fi.product?.buyPrice ?? fi.product?.salePrice,
         );
         const salePrice = this.safeNum(
-          fi.product?.salePrice ?? fi.product?.buyPrice,
+          (this.safeNum(fi.unitPrice) > 0 ? this.safeNum(fi.unitPrice) : null) ??
+            fi.product?.salePrice ??
+            fi.product?.buyPrice,
         );
         const costVal = this.roundMoney(netQty * buyPrice);
         const retailVal = this.roundMoney(netQty * salePrice);
@@ -1044,10 +1046,10 @@ export class AnalyticsService {
     const damageList = damages.map((d) => {
       const qty = this.safeNum(d.quantity);
       const buyPrice = this.safeNum(
-        d.product?.buyPrice ?? d.product?.salePrice,
+        d.buyPrice ?? d.product?.buyPrice ?? d.product?.salePrice,
       );
       const salePrice = this.safeNum(
-        d.product?.salePrice ?? d.product?.buyPrice,
+        d.salePrice ?? d.product?.salePrice ?? d.product?.buyPrice,
       );
       const lossCost = this.roundMoney(qty * buyPrice);
       const lossRetail = this.roundMoney(qty * salePrice);
@@ -1194,7 +1196,7 @@ export class AnalyticsService {
       filteredGrossOrderValue += itemOrderedValue;
 
       const revenue = soldQty * effectiveLineUnitPrice * invoiceDiscountFactor;
-      const buyPrice = this.safeNum(item.product?.buyPrice);
+      const buyPrice = this.safeNum(item.buyPrice ?? item.product?.buyPrice);
       const cost = soldQty * buyPrice;
       const itemProfit = revenue - cost;
 

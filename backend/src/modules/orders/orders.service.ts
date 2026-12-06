@@ -12,7 +12,7 @@ import {
   isTodayBDDate,
 } from '../../common/utils/date.utils';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Order, OrderItem } from './entities/order.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { DiscountType, OrderStatus } from './orders.constants';
@@ -132,7 +132,7 @@ export class OrdersService {
         createdByRole: user?.role || Role.SUPER_ADMIN,
       });
 
-      const { items, subtotal, grandTotal } = this.buildOrderItems(
+      const { items, subtotal, grandTotal } = await this.buildOrderItems(
         dto.items,
         manager,
       );
@@ -231,7 +231,7 @@ export class OrdersService {
       // 2. Clear old items
       await manager.delete(OrderItem, { orderId: id });
 
-      const { items, subtotal, grandTotal } = this.buildOrderItems(
+      const { items, subtotal, grandTotal } = await this.buildOrderItems(
         dto.items,
         manager,
       );
@@ -768,6 +768,11 @@ export class OrdersService {
 
         totalSoldAmount += deliveredPaid * lineItemPrice;
 
+        const lockedBuyPrice =
+          orderItem.buyPrice !== null && orderItem.buyPrice !== undefined
+            ? Number(orderItem.buyPrice)
+            : Number(orderItem.product?.buyPrice ?? 0);
+
         await m.update(OrderItem, orderItem.id, {
           deliveredPaidQuantity: deliveredPaid,
           deliveredFreeQuantity: deliveredFree,
@@ -775,7 +780,17 @@ export class OrdersService {
           returnedFreeQuantity: returnedFree,
           damagedPaidQuantity: damagedPaid,
           damagedFreeQuantity: damagedFree,
+          buyPrice: lockedBuyPrice,
         });
+      }
+
+      // Ensure every item on a settled order carries a locked buyPrice snapshot
+      for (const orderItem of order.items) {
+        if (orderItem.buyPrice === null || orderItem.buyPrice === undefined) {
+          await m.update(OrderItem, orderItem.id, {
+            buyPrice: Number(orderItem.product?.buyPrice ?? 0),
+          });
+        }
       }
 
       // Calculate final invoice discount proportionally
@@ -1038,11 +1053,26 @@ export class OrdersService {
     }
   }
 
-  private buildOrderItems(itemsDto: any[], manager: any) {
+  private async buildOrderItems(itemsDto: any[], manager: any) {
     let subtotal = 0;
     const items: OrderItem[] = [];
+    const productIds = Array.from(
+      new Set(
+        itemsDto
+          .map((itemDto) => Number(itemDto.productId))
+          .filter((id) => Number.isFinite(id) && id > 0),
+      ),
+    );
+    const products =
+      productIds.length > 0
+        ? await manager.find(Product, { where: { id: In(productIds) } })
+        : [];
+    const productMap = new Map<number, Product>(
+      products.map((product: Product) => [product.id, product]),
+    );
 
     for (const itemDto of itemsDto) {
+      const product = productMap.get(Number(itemDto.productId));
       const grossAmount = Number(itemDto.quantity) * Number(itemDto.unitPrice);
       const discAmt =
         itemDto.discountType === DiscountType.PERCENT
@@ -1059,6 +1089,10 @@ export class OrdersService {
           quantity: itemDto.quantity,
           freeQuantity: itemDto.freeQuantity || 0,
           unitPrice: itemDto.unitPrice,
+          buyPrice:
+            product && product.buyPrice !== undefined && product.buyPrice !== null
+              ? Number(product.buyPrice)
+              : null,
           discountType: itemDto.discountType || DiscountType.FIXED,
           discountValue: itemDto.discountValue || 0,
           discountAmount: discAmt,

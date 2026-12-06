@@ -9,7 +9,10 @@ import {
 import { DispatchBatch } from './dispatch-batch.entity';
 import { Order } from '../../orders/entities/order.entity';
 import { Product } from '../../products/entities/product.entity';
-import { ColumnNumericTransformer } from '../../orders/orders.constants';
+import {
+  ColumnNumericTransformer,
+  NullableNumericTransformer,
+} from '../../orders/orders.constants';
 import { Company } from '../../companies/entities/company.entity';
 import { Route } from '../../routes/entities/route.entity';
 import { Shop } from '../../shops/entities/shop.entity';
@@ -48,6 +51,24 @@ export class DamageRecord {
     transformer: new ColumnNumericTransformer(),
   })
   quantity: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 14,
+    scale: 5,
+    nullable: true,
+    transformer: new NullableNumericTransformer(),
+  })
+  buyPrice?: number | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 14,
+    scale: 5,
+    nullable: true,
+    transformer: new NullableNumericTransformer(),
+  })
+  salePrice?: number | null;
 
   @Column({ nullable: true })
   companyId?: number;

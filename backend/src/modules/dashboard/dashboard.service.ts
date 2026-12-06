@@ -332,7 +332,7 @@ export class DashboardService {
             `SUM(
               COALESCE(item.deliveredPaidQuantity, 0) * (
                 CASE WHEN COALESCE(item.quantity, 0) > 0 THEN (COALESCE(item.lineTotal, 0) / item.quantity)
-                ELSE COALESCE(item.unitPrice, 0) END - COALESCE(product.buyPrice, 0)
+                ELSE COALESCE(item.unitPrice, 0) END - COALESCE(item.buyPrice, product.buyPrice, 0)
               )
             )`,
             'lifetimeProfit',
@@ -360,7 +360,7 @@ export class DashboardService {
             `SUM(
               COALESCE(item.deliveredPaidQuantity, 0) * (
                 CASE WHEN COALESCE(item.quantity, 0) > 0 THEN (COALESCE(item.lineTotal, 0) / item.quantity)
-                ELSE COALESCE(item.unitPrice, 0) END - COALESCE(product.buyPrice, 0)
+                ELSE COALESCE(item.unitPrice, 0) END - COALESCE(item.buyPrice, product.buyPrice, 0)
               )
             )`,
             'periodProfit',
@@ -811,7 +811,7 @@ export class DashboardService {
             `SUM(
               COALESCE(item.deliveredPaidQuantity, 0) * (
                 CASE WHEN COALESCE(item.quantity, 0) > 0 THEN (COALESCE(item.lineTotal, 0) / item.quantity)
-                ELSE COALESCE(item.unitPrice, 0) END - COALESCE(product.buyPrice, 0)
+                ELSE COALESCE(item.unitPrice, 0) END - COALESCE(item.buyPrice, product.buyPrice, 0)
               )
             )`,
             'profit',
@@ -1388,8 +1388,27 @@ export class DashboardService {
         .select('product.id', 'productId')
         .addSelect('product.name', 'productName')
         .addSelect('company.name', 'companyName')
-        .addSelect('product.buyPrice', 'buyPrice')
-        .addSelect('product.salePrice', 'sellPrice')
+        .addSelect(
+          `CASE
+            WHEN SUM(COALESCE(item.deliveredPaidQuantity, 0)) > 0
+            THEN SUM(COALESCE(item.deliveredPaidQuantity, 0) * COALESCE(item.buyPrice, product.buyPrice, 0)) / SUM(COALESCE(item.deliveredPaidQuantity, 0))
+            ELSE MAX(COALESCE(item.buyPrice, product.buyPrice, 0))
+          END`,
+          'buyPrice',
+        )
+        .addSelect(
+          `CASE
+            WHEN SUM(COALESCE(item.deliveredPaidQuantity, 0)) > 0
+            THEN SUM(
+              COALESCE(item.deliveredPaidQuantity, 0) * (
+                CASE WHEN COALESCE(item.quantity, 0) > 0 THEN (COALESCE(item.lineTotal, 0) / item.quantity)
+                ELSE COALESCE(item.unitPrice, 0) END
+              )
+            ) / SUM(COALESCE(item.deliveredPaidQuantity, 0))
+            ELSE MAX(COALESCE(product.salePrice, 0))
+          END`,
+          'sellPrice',
+        )
         .addSelect('SUM(COALESCE(item.deliveredPaidQuantity, 0))', 'totalDeliveredQty')
         .addSelect(
           `SUM(
@@ -1404,7 +1423,7 @@ export class DashboardService {
           `SUM(
             COALESCE(item.deliveredPaidQuantity, 0) * (
               CASE WHEN COALESCE(item.quantity, 0) > 0 THEN (COALESCE(item.lineTotal, 0) / item.quantity)
-              ELSE COALESCE(item.unitPrice, 0) END - COALESCE(product.buyPrice, 0)
+              ELSE COALESCE(item.unitPrice, 0) END - COALESCE(item.buyPrice, product.buyPrice, 0)
             )
           )`,
           'totalProfit',
@@ -1425,9 +1444,7 @@ export class DashboardService {
       qb.groupBy('product.id')
         .addGroupBy('product.name')
         .addGroupBy('company.name')
-        .addGroupBy('product.buyPrice')
-        .addGroupBy('product.salePrice')
-        .orderBy('totalProfit', 'DESC');
+        .orderBy('"totalProfit"', 'DESC');
 
       const rawItems = await qb.getRawMany();
 

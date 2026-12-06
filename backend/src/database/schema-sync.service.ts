@@ -239,6 +239,7 @@ export class SchemaSyncService implements OnApplicationBootstrap {
         ALTER TABLE "order_items" ADD COLUMN IF NOT EXISTS "returnedFreeQuantity" DECIMAL(12,2) DEFAULT 0;
         ALTER TABLE "order_items" ADD COLUMN IF NOT EXISTS "damagedPaidQuantity" DECIMAL(12,2) DEFAULT 0;
         ALTER TABLE "order_items" ADD COLUMN IF NOT EXISTS "damagedFreeQuantity" DECIMAL(12,2) DEFAULT 0;
+        ALTER TABLE "order_items" ADD COLUMN IF NOT EXISTS "buyPrice" DECIMAL(14,5);
 
         ALTER TABLE "delivery_return_items" ADD COLUMN IF NOT EXISTS "returnedPaidQuantity" DECIMAL(12,2) DEFAULT 0;
         ALTER TABLE "delivery_return_items" ADD COLUMN IF NOT EXISTS "returnedFreeQuantity" DECIMAL(12,2) DEFAULT 0;
@@ -800,6 +801,83 @@ export class SchemaSyncService implements OnApplicationBootstrap {
       `);
     } catch (e) {
       this.logger.error('Failed to sync carton_labels table:', e.message);
+    }
+
+    // 20. Sync damage_records cost snapshots and backfill missing historical snapshots once
+    try {
+      this.logger.log('Ensuring cost snapshot columns and backfilling missing historical prices...');
+      await this.dataSource.query(`
+        ALTER TABLE "damage_records" ADD COLUMN IF NOT EXISTS "buyPrice" DECIMAL(14,5);
+        ALTER TABLE "damage_records" ADD COLUMN IF NOT EXISTS "salePrice" DECIMAL(14,5);
+      `);
+
+      await this.dataSource.query(`
+        UPDATE "order_items" oi
+        SET "buyPrice" = COALESCE(
+          (
+            SELECT pi."unitCost"
+            FROM "purchase_items" pi
+            INNER JOIN "purchases" pur ON pur.id = pi."purchaseId"
+            INNER JOIN "orders" o ON o.id = oi."orderId"
+            WHERE pi."productId" = oi."productId"
+              AND pur.status IN ('CONFIRMED', 'COMPLETED')
+              AND pur."purchaseDate"::date <= COALESCE(o."settledAt"::date, o."orderDate"::date)
+            ORDER BY pur."purchaseDate" DESC, pur.id DESC, pi.id DESC
+            LIMIT 1
+          ),
+          p."buyPrice"
+        )
+        FROM "products" p
+        WHERE p.id = oi."productId"
+          AND oi."buyPrice" IS NULL;
+      `);
+
+      await this.dataSource.query(`
+        UPDATE "damage_records" dr
+        SET
+          "buyPrice" = COALESCE(
+            dr."buyPrice",
+            (
+              SELECT oi."buyPrice"
+              FROM "order_items" oi
+              WHERE oi."orderId" = dr."orderId"
+                AND oi."productId" = dr."productId"
+              LIMIT 1
+            ),
+            (
+              SELECT pi."unitCost"
+              FROM "purchase_items" pi
+              INNER JOIN "purchases" pur ON pur.id = pi."purchaseId"
+              WHERE pi."productId" = dr."productId"
+                AND pur.status IN ('CONFIRMED', 'COMPLETED')
+                AND pur."purchaseDate"::date <= dr."createdAt"::date
+              ORDER BY pur."purchaseDate" DESC, pur.id DESC, pi.id DESC
+              LIMIT 1
+            ),
+            p."buyPrice"
+          ),
+          "salePrice" = COALESCE(
+            dr."salePrice",
+            (
+              SELECT CASE
+                WHEN COALESCE(oi."unitPrice", 0) > 0 THEN oi."unitPrice"
+                ELSE NULL
+              END
+              FROM "order_items" oi
+              WHERE oi."orderId" = dr."orderId"
+                AND oi."productId" = dr."productId"
+              LIMIT 1
+            ),
+            p."salePrice"
+          )
+        FROM "products" p
+        WHERE p.id = dr."productId"
+          AND (dr."buyPrice" IS NULL OR dr."salePrice" IS NULL);
+      `);
+    } catch (e) {
+      if (!e.message.includes('does not exist')) {
+        this.logger.error('Failed to sync cost snapshot columns:', e.message);
+      }
     }
 
       this.logger.log('--- DEFENSIVE SCHEMA SYNC COMPLETED ---');

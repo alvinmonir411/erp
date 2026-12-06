@@ -1092,18 +1092,30 @@ export class DeliveryOpsService {
               Number(item.damagedPaidQty || 0) > 0 ||
               Number(item.damagedFreeQty || 0) > 0,
           )
-          .map((item) =>
-            manager.create(DamageRecord, {
+          .map((item) => {
+            const orderItem = order.items.find(
+              (oi) => oi.productId === item.productId,
+            );
+            const unitCost =
+              orderItem?.buyPrice ?? orderItem?.product?.buyPrice ?? null;
+            const unitSale =
+              orderItem?.unitPrice && Number(orderItem.unitPrice) > 0
+                ? Number(orderItem.unitPrice)
+                : (orderItem?.product?.salePrice ?? null);
+
+            return manager.create(DamageRecord, {
               batchId: batchOrder.batchId,
               orderId,
               productId: item.productId,
               quantity:
                 Number(item.damagedPaidQty || 0) +
                 Number(item.damagedFreeQty || 0),
+              buyPrice: unitCost !== null ? Number(unitCost) : null,
+              salePrice: unitSale !== null ? Number(unitSale) : null,
               reason: item.damageReason,
               note: dto.deliveryNote,
-            }),
-          );
+            });
+          });
         if (damageRows.length > 0) {
           await manager.save(damageRows);
         }
