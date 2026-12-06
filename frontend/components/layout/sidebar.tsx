@@ -37,16 +37,16 @@ import { getProducts } from '@/lib/api/products';
 const navigation = [
   {
     title: 'Main',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
     items: [
-      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: [Role.SUPER_ADMIN, Role.ADMIN] },
+      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN] },
       { href: '/manager-dashboard', label: 'Manager Dashboard', icon: LayoutDashboard, roles: [Role.MANAGER] },
       { href: '/sr-dashboard', label: 'SR Dashboard', icon: LayoutDashboard, roles: [Role.SR] },
     ]
   },
   {
     title: 'Orders',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
     items: [
       { href: '/orders/new', label: 'New Order', icon: PlusCircle },
       { href: '/orders', label: 'Manage Order', icon: List },
@@ -54,7 +54,7 @@ const navigation = [
   },
   {
     title: 'Analytics & Delivery',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
     items: [
       { href: '/expenses', label: 'Business Analytics', icon: TrendingUp },
       { href: '/delivery-ops', label: 'Delivery Summary', icon: FileText },
@@ -63,16 +63,16 @@ const navigation = [
   },
   {
     title: 'Finance & Company Ledger',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
     items: [
       { href: '/dues', label: 'Market Due', icon: DollarSign },
-      { href: '/purchases', label: 'Company Ledger & Purchases', icon: Receipt, roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER] },
+      { href: '/purchases', label: 'Company Ledger & Purchases', icon: Receipt, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER] },
     ]
   },
 
   {
     title: 'Inventory',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
     items: [
       { href: '/products', label: 'Products', icon: Box },
       { href: '/stock', label: 'Stock', icon: BarChart3 },
@@ -80,7 +80,7 @@ const navigation = [
   },
   {
     title: 'Reports',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
     items: [
       { href: '/reports/free-quantity', label: 'Free Qty Report', icon: Gift },
       { href: '/reports/damage', label: 'Damage Report', icon: AlertCircle },
@@ -88,20 +88,20 @@ const navigation = [
   },
   {
     title: 'Setup',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR],
     items: [
-      { href: '/routes', label: 'Routes', icon: Map, roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER] },
-      { href: '/shops', label: 'Shops', icon: Store, roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR] },
-      { href: '/companies', label: 'Companies', icon: Building2, roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER] },
+      { href: '/routes', label: 'Routes', icon: Map, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER] },
+      { href: '/shops', label: 'Shops', icon: Store, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER, Role.SR] },
+      { href: '/companies', label: 'Companies', icon: Building2, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER] },
     ]
   },
   {
     title: 'System & Audit',
-    roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
+    roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER],
     items: [
-      { href: '/users', label: 'User Management', icon: Users, roles: [Role.SUPER_ADMIN, Role.ADMIN] },
-      { href: '/activity-logs', label: 'Activity & Audit Log', icon: Activity, roles: [Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER], prefetch: false },
-      { href: '/recycle-bin', label: 'Recycle Bin', icon: RotateCcw, roles: [Role.SUPER_ADMIN, Role.ADMIN] },
+      { href: '/users', label: 'User Management', icon: Users, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN] },
+      { href: '/activity-logs', label: 'Activity & Audit Log', icon: Activity, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN, Role.MANAGER], prefetch: false },
+      { href: '/recycle-bin', label: 'Recycle Bin', icon: RotateCcw, roles: [Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN, Role.ADMIN] },
     ]
   },
   {

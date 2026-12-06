@@ -315,7 +315,9 @@ export class DashboardService {
 
     // 2. Profit calculation (Period Profit & Lifetime Profit)
     const canViewProfit =
-      user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER;
+      user?.role === Role.SUPER_SUPER_ADMIN ||
+      user?.role === Role.SUPER_ADMIN ||
+      user?.role === Role.MANAGER;
 
     let periodProfit = 0;
     let lifetimeProfit = 0;

@@ -462,7 +462,7 @@ export function AllOrdersPage() {
                             </button>
                           </>
                         )}
-                        {user?.role === 'SUPER_ADMIN' && (
+                        {(user?.role === 'SUPER_SUPER_ADMIN' || user?.role === 'SUPER_ADMIN') && (
                           <button
                             onClick={() => handleDelete(order.id)}
                             className="p-2 text-muted hover:text-rose-600 transition-colors"
@@ -667,7 +667,7 @@ export function AllOrdersPage() {
                         <span>Settle</span>
                       </button>
                     )}
-                    {user?.role === 'SUPER_ADMIN' && (
+                    {(user?.role === 'SUPER_SUPER_ADMIN' || user?.role === 'SUPER_ADMIN') && (
                       <button
                         onClick={() => handleDelete(order.id)}
                         disabled={isActionLoading === order.id}

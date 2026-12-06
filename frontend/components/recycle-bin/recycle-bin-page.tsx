@@ -55,7 +55,7 @@ export function RecycleBinPage() {
   const [selectedItemForPurge, setSelectedItemForPurge] = useState<RecycleBinItem | null>(null);
   const [isActionLoading, setIsActionLoading] = useState(false);
 
-  const isSuperAdmin = user?.role === Role.SUPER_ADMIN;
+  const isSuperAdmin = user?.role === Role.SUPER_SUPER_ADMIN || user?.role === Role.SUPER_ADMIN;
 
   const fetchItems = useCallback(async () => {
     setIsLoading(true);

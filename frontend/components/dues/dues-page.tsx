@@ -380,7 +380,7 @@ export function DuesPage() {
             <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500" />
             <span>Collection History</span>
           </Link>
-          {user?.role === Role.SUPER_ADMIN && (
+          {(user?.role === Role.SUPER_SUPER_ADMIN || user?.role === Role.SUPER_ADMIN) && (
             <>
               <Link
                 href="/dues/approvals"
@@ -1165,7 +1165,7 @@ function ManualDueModal({ onClose, onSuccess }: { onClose: () => void, onSuccess
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (user?.role !== Role.SUPER_ADMIN) {
+  if (user?.role !== Role.SUPER_ADMIN && user?.role !== Role.SUPER_SUPER_ADMIN) {
     return null;
   }
 

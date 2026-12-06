@@ -828,7 +828,7 @@ export function DashboardPage() {
             icon={CheckCircle}
             colorTheme="emerald"
           />
-          {(user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN) ? (
+          {(user?.role === Role.SUPER_SUPER_ADMIN || user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN) ? (
             <StatCard
               label="Total Inventory Value"
               value={formatCurrency(stock?.stockValue ?? 0)}
@@ -849,7 +849,7 @@ export function DashboardPage() {
       </section>
 
       {/* 📦 Stock Breakdown (Admin & Manager) */}
-      {(user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN) && (
+      {(user?.role === Role.SUPER_SUPER_ADMIN || user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN) && (
         <section>
           <div className="flex items-center gap-2 mb-3">
             <Package className="h-5 w-5 text-cyan-600" />
@@ -1027,7 +1027,7 @@ export function DashboardPage() {
       </section>
 
       {/* 🏢 5. COMPANY-WISE BREAKDOWN */}
-      {(user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN) && d.companySummary && d.companySummary.length > 0 && (
+      {(user?.role === Role.SUPER_SUPER_ADMIN || user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN) && d.companySummary && d.companySummary.length > 0 && (
         <section>
           <div className="flex items-center gap-2 mb-4">
             <Building2 className="h-5 w-5 text-indigo-600" />
@@ -1096,7 +1096,7 @@ export function DashboardPage() {
       )}
 
       {/* 🏆 6. TOP RUNNING / BEST-SELLING PRODUCTS (BY COMPANY & OVERALL) */}
-      {(user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN || user?.role === Role.SR) && (
+      {(user?.role === Role.SUPER_SUPER_ADMIN || user?.role === Role.SUPER_ADMIN || user?.role === Role.MANAGER || user?.role === Role.ADMIN || user?.role === Role.SR) && (
         <section id="top-products-section" className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-7 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>

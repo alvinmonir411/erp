@@ -6,14 +6,6 @@ An enterprise-grade, full-stack Enterprise Resource Planning (ERP) solution buil
 
 ---
 
-## 🔑 Demo Admin Credentials
-
-Try out the live system using the pre-configured admin login:
-- **Email:** `admin@gmail.com`
-- **Password:** `136633`
-
----
-
 ## 🚀 Key Features & Business Modules
 
 ### 📦 Complete Stock & Inventory Audit

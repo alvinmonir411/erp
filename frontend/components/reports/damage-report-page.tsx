@@ -24,7 +24,7 @@ export function DamageReportPage() {
   const { user } = useAuth();
   const { error: showErrorToast, success: showSuccessToast } = useToast();
   
-  const canDelete = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const canDelete = user?.role === 'SUPER_SUPER_ADMIN' || user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN' || user?.role === 'MANAGER';
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const handleDeleteDamage = async (id: number) => {

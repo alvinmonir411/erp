@@ -99,8 +99,21 @@ export function UsersPage() {
     user.username.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const isSuperAdminOrAbove =
+    currentUser?.role === Role.SUPER_SUPER_ADMIN ||
+    currentUser?.role === Role.SUPER_ADMIN;
+
+  const canManageTargetUser = (target: User) => {
+    if (!currentUser) return false;
+    if (target.role === Role.SUPER_SUPER_ADMIN) {
+      return currentUser.role === Role.SUPER_SUPER_ADMIN;
+    }
+    return isSuperAdminOrAbove;
+  };
+
   const getRoleIcon = (role: Role) => {
     switch (role) {
+      case Role.SUPER_SUPER_ADMIN: return <ShieldAlert className="w-4 h-4 text-purple-600" />;
       case Role.SUPER_ADMIN: return <ShieldAlert className="w-4 h-4 text-red-500" />;
       case Role.ADMIN: return <ShieldCheck className="w-4 h-4 text-orange-500" />;
       case Role.MANAGER: return <ShieldCheck className="w-4 h-4 text-blue-500" />;
@@ -159,7 +172,7 @@ export function UsersPage() {
             </div>
             <div>
               <p className="text-xs font-medium text-muted uppercase tracking-wider">Admins</p>
-              <p className="text-xl font-bold text-foreground">{users.filter(u => u.role === Role.SUPER_ADMIN).length}</p>
+              <p className="text-xl font-bold text-foreground">{users.filter(u => u.role === Role.SUPER_SUPER_ADMIN || u.role === Role.SUPER_ADMIN).length}</p>
             </div>
           </div>
         </div>
@@ -245,12 +258,12 @@ export function UsersPage() {
                     </td>
                     <td className="px-6 py-4">
                       <button
-                        onClick={() => currentUser?.role === Role.SUPER_ADMIN && handleToggleStatus(user)}
-                        disabled={currentUser?.role !== Role.SUPER_ADMIN}
+                        onClick={() => canManageTargetUser(user) && handleToggleStatus(user)}
+                        disabled={!canManageTargetUser(user)}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all ${user.status === UserStatus.ACTIVE
                           ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                           : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
-                          } ${currentUser?.role !== Role.SUPER_ADMIN ? 'cursor-default' : 'cursor-pointer'}`}
+                          } ${!canManageTargetUser(user) ? 'cursor-default' : 'cursor-pointer'}`}
                       >
                         <div className={`w-1.5 h-1.5 rounded-full ${user.status === UserStatus.ACTIVE ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
                         {user.status}
@@ -261,24 +274,26 @@ export function UsersPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button
-                          onClick={() => {
-                            setEditingUser(user);
-                            setIsModalOpen(true);
-                          }}
-                          className="p-2 text-zinc-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
-                          title="Edit User"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        {currentUser?.role === Role.SUPER_ADMIN && (
-                          <button
-                            onClick={() => setDeleteUserTarget(user)}
-                            className="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
-                            title="Delete User"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                        {canManageTargetUser(user) && (
+                          <>
+                            <button
+                              onClick={() => {
+                                setEditingUser(user);
+                                setIsModalOpen(true);
+                              }}
+                              className="p-2 text-zinc-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all"
+                              title="Edit User"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => setDeleteUserTarget(user)}
+                              className="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                              title="Delete User"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>
@@ -385,6 +400,9 @@ export function UsersPage() {
                     defaultValue={editingUser?.role || Role.SR}
                     className="w-full px-3 py-2 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 bg-white"
                   >
+                    {currentUser?.role === Role.SUPER_SUPER_ADMIN && (
+                      <option value={Role.SUPER_SUPER_ADMIN}>Super Super Admin</option>
+                    )}
                     <option value={Role.SUPER_ADMIN}>Super Admin</option>
                     <option value={Role.ADMIN}>Admin</option>
                     <option value={Role.MANAGER}>Manager</option>

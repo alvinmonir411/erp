@@ -1,6 +1,7 @@
 export const API_VERSION = '1.0.0';
 
 export enum Role {
+  SUPER_SUPER_ADMIN = 'SUPER_SUPER_ADMIN',
   SUPER_ADMIN = 'SUPER_ADMIN',
   ADMIN = 'ADMIN',
   MANAGER = 'MANAGER',

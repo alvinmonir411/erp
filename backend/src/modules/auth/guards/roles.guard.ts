@@ -23,8 +23,11 @@ export class RolesGuard implements CanActivate {
       return false;
     }
 
-    // Super Admins can do everything
-    if (user.role === Role.SUPER_ADMIN) {
+    // Super Super Admins and Super Admins have full access
+    if (
+      user.role === Role.SUPER_SUPER_ADMIN ||
+      user.role === Role.SUPER_ADMIN
+    ) {
       return true;
     }
 

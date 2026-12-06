@@ -45,7 +45,10 @@ export function CollectionsPage() {
     c.orderId?.toString().includes(searchTerm)
   );
 
-  const isSuperAdmin = user?.role === Role.SUPER_ADMIN || user?.role === Role.ADMIN;
+  const isSuperAdmin =
+    user?.role === Role.SUPER_SUPER_ADMIN ||
+    user?.role === Role.SUPER_ADMIN ||
+    user?.role === Role.ADMIN;
 
   const handleRefresh = () => {
     queryClient.invalidateQueries({ queryKey: ['due-collections'] });
@@ -91,7 +94,7 @@ export function CollectionsPage() {
             <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>Collection History</span>
           </Link>
-          {user?.role === Role.SUPER_ADMIN && (
+          {(user?.role === Role.SUPER_SUPER_ADMIN || user?.role === Role.SUPER_ADMIN) && (
             <Link
               href="/dues/approvals"
               className="inline-flex items-center gap-1.5 sm:gap-2 rounded-xl bg-white border border-slate-200 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs shrink-0 whitespace-nowrap"

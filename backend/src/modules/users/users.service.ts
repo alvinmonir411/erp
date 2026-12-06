@@ -1,12 +1,13 @@
 import {
   Injectable,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   OnApplicationBootstrap,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 import * as bcrypt from 'bcryptjs';
@@ -32,7 +33,7 @@ export class UsersService implements OnApplicationBootstrap {
   private async seedInitialUsersSafely() {
     try {
       const superAdminCount = await this.userRepository.count({
-        where: { role: Role.SUPER_ADMIN },
+        where: { role: In([Role.SUPER_SUPER_ADMIN, Role.SUPER_ADMIN]) },
       });
 
       if (superAdminCount === 0) {
@@ -82,7 +83,30 @@ export class UsersService implements OnApplicationBootstrap {
     }
   }
 
-  async create(createUserDto: CreateUserDto): Promise<User> {
+  private ensureCanManageTargetRole(actor: any, targetRole?: Role) {
+    if (!actor || !targetRole) return;
+    if (
+      targetRole === Role.SUPER_SUPER_ADMIN &&
+      actor.role !== Role.SUPER_SUPER_ADMIN
+    ) {
+      throw new ForbiddenException(
+        'Only Super Super Admin can manage Super Super Admin accounts.',
+      );
+    }
+    if (
+      targetRole === Role.SUPER_ADMIN &&
+      actor.role !== Role.SUPER_SUPER_ADMIN &&
+      actor.role !== Role.SUPER_ADMIN
+    ) {
+      throw new ForbiddenException(
+        'Only Super Admin or Super Super Admin can manage Super Admin accounts.',
+      );
+    }
+  }
+
+  async create(createUserDto: CreateUserDto, actor?: any): Promise<User> {
+    this.ensureCanManageTargetRole(actor, createUserDto.role);
+
     const existingEmail = await this.userRepository.findOne({
       where: { email: createUserDto.email },
     });
@@ -113,8 +137,14 @@ export class UsersService implements OnApplicationBootstrap {
     return this.userRepository.save(user);
   }
 
-  async findAll(): Promise<User[]> {
+  async findAll(actor?: any): Promise<User[]> {
+    const where =
+      actor?.role === Role.SUPER_SUPER_ADMIN
+        ? undefined
+        : { role: Not(Role.SUPER_SUPER_ADMIN) };
+
     const users = await this.userRepository.find({
+      where,
       select: [
         'id',
         'email',
@@ -135,7 +165,16 @@ export class UsersService implements OnApplicationBootstrap {
     })) as any;
   }
 
-  async findByRole(role: Role): Promise<User[]> {
+  async findByRole(role: Role, actor?: any): Promise<User[]> {
+    if (
+      role === Role.SUPER_SUPER_ADMIN &&
+      actor?.role !== Role.SUPER_SUPER_ADMIN
+    ) {
+      throw new ForbiddenException(
+        'Only Super Super Admin can view Super Super Admin accounts.',
+      );
+    }
+
     const users = await this.userRepository.find({
       where: { role },
       select: ['id', 'email', 'username', 'name', 'role', 'status'],
@@ -160,9 +199,16 @@ export class UsersService implements OnApplicationBootstrap {
     })) as any;
   }
 
-  async findOne(id: string): Promise<User> {
+  async findOne(id: string, actor?: any): Promise<User> {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) {
+      throw new NotFoundException(`User with ID ${id} not found`);
+    }
+    if (
+      actor &&
+      user.role === Role.SUPER_SUPER_ADMIN &&
+      actor.role !== Role.SUPER_SUPER_ADMIN
+    ) {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
     return user;
@@ -208,8 +254,42 @@ export class UsersService implements OnApplicationBootstrap {
       .getOne();
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
+  async update(
+    id: string,
+    updateUserDto: UpdateUserDto,
+    actor?: any,
+  ): Promise<User> {
     const user = await this.findOne(id);
+    this.ensureCanManageTargetRole(actor, user.role);
+    if (updateUserDto.role) {
+      this.ensureCanManageTargetRole(actor, updateUserDto.role);
+    }
+
+    const nextStatus =
+      updateUserDto.status ||
+      (updateUserDto.isActive !== undefined
+        ? updateUserDto.isActive
+          ? UserStatus.ACTIVE
+          : UserStatus.INACTIVE
+        : user.status);
+
+    if (
+      user.role === Role.SUPER_SUPER_ADMIN &&
+      nextStatus !== UserStatus.ACTIVE &&
+      user.status === UserStatus.ACTIVE
+    ) {
+      const activeCount = await this.userRepository.count({
+        where: {
+          role: Role.SUPER_SUPER_ADMIN,
+          status: UserStatus.ACTIVE,
+        },
+      });
+      if (activeCount <= 1) {
+        throw new ForbiddenException(
+          'Cannot deactivate the last active Super Super Admin account.',
+        );
+      }
+    }
 
     if (updateUserDto.email && updateUserDto.email !== user.email) {
       const existing = await this.userRepository.findOne({
@@ -289,7 +369,24 @@ export class UsersService implements OnApplicationBootstrap {
     return this.userRepository.save(user);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, actor?: any): Promise<void> {
+    const user = await this.findOne(id);
+    this.ensureCanManageTargetRole(actor, user.role);
+
+    if (user.role === Role.SUPER_SUPER_ADMIN) {
+      const activeCount = await this.userRepository.count({
+        where: {
+          role: Role.SUPER_SUPER_ADMIN,
+          status: UserStatus.ACTIVE,
+        },
+      });
+      if (activeCount <= 1 && user.status === UserStatus.ACTIVE) {
+        throw new ForbiddenException(
+          'Cannot delete the last active Super Super Admin account.',
+        );
+      }
+    }
+
     console.log(`[UsersService] Deleting user with ID: ${id}`);
     const result = await this.userRepository.delete(id);
     if (result.affected === 0) {

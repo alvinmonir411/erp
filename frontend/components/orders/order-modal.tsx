@@ -363,7 +363,7 @@ export function OrderModal({ order, onClose, onDeleteSuccess }: OrderModalProps)
 
           {/* Footer */}
           <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex gap-3">
-            {user?.role === 'SUPER_ADMIN' && (
+            {(user?.role === 'SUPER_SUPER_ADMIN' || user?.role === 'SUPER_ADMIN') && (
               <button
                 onClick={handleDelete}
                 disabled={isDeleting}

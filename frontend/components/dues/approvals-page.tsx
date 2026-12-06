@@ -108,7 +108,7 @@ export function ApprovalsPage() {
     c.orderId?.toString().includes(searchTerm)
   );
 
-  if (user?.role !== Role.SUPER_ADMIN) {
+  if (user?.role !== Role.SUPER_ADMIN && user?.role !== Role.SUPER_SUPER_ADMIN) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] text-center space-y-4 bg-white rounded-2xl border border-slate-200 p-8 shadow-sm">
         <AlertCircle className="w-12 h-12 text-rose-500" />

@@ -168,6 +168,8 @@ export function ActivityLogsPage() {
 
   const getRoleBadgeStyle = (role?: string) => {
     switch (role?.toUpperCase()) {
+      case 'SUPER_SUPER_ADMIN':
+        return 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/50 dark:text-purple-300';
       case 'SUPER_ADMIN':
         return 'bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/50 dark:text-red-300';
       case 'ADMIN':

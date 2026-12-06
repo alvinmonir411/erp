@@ -60,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     
     const restrictedPaths: Record<Role, string[]> = {
+      SUPER_SUPER_ADMIN: [],
       SUPER_ADMIN: [],
       ADMIN: ['/users', '/settings'], // Admin can't delete, but also maybe restricted from some settings
       MANAGER: ['/users', '/settings', '/dashboard', '/recycle-bin'],

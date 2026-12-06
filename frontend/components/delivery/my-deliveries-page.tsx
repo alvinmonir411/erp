@@ -200,7 +200,7 @@ export function MyDeliveriesPage({ filterStatus }: { filterStatus?: string } = {
           batchList.find(
             (b) =>
               b.status !== 'SETTLED' &&
-              (b.assignedDeliveryManId === user?.id || user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'),
+              (b.assignedDeliveryManId === user?.id || user?.role === 'SUPER_SUPER_ADMIN' || user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN'),
           ) || batchList[0];
 
         try {
