@@ -103,6 +103,7 @@ const EMPTY_COMPANY_PROFITS: BusinessOverviewResponse['companyProfits'] = {
   totalGrossProfit: 0,
   totalProductNetProfit: 0,
   totalNetProfit: 0,
+  afterFreeNetProfit: 0,
   totalSalesAmount: 0,
   totalCostAmount: 0,
   overallProfitMarginPct: 0,
@@ -115,6 +116,7 @@ const EMPTY_PNL: BusinessOverviewResponse['pnl'] = {
   grossOrderValue: 0,
   returnedAndCancelledValue: 0,
   netRealizedSales: 0,
+  itemlessSettledSales: 0,
   cogs: 0,
   grossProfit: 0,
   grossMarginPct: 0,
@@ -125,6 +127,7 @@ const EMPTY_PNL: BusinessOverviewResponse['pnl'] = {
   productNetProfit: 0,
   operationalExpenses: 0,
   trueNetProfit: 0,
+  afterFreeNetProfit: 0,
   netProfitMarginPct: 0,
 };
 
@@ -805,6 +808,62 @@ export function ExpensesPage() {
           isLoading && data ? 'opacity-60 pointer-events-none' : 'opacity-100'
         }`}
       >
+        {/* SIMPLE BANGLA SUMMARY STRIP */}
+        <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-gray-800 p-4 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="text-sm font-extrabold text-gray-900 dark:text-white">
+              সহজ ভাষায় ব্যবসার হিসাব (এক নজরে)
+            </h2>
+            <span className="text-[11px] text-gray-500 dark:text-gray-400">
+              ফ্রি/স্কিম পণ্য আলাদা রাখা হয়েছে, যেন কোম্পানির অফারে আসল লাভ ভুল করে লস না দেখায়
+            </span>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-lg bg-white/90 dark:bg-gray-900/70 border border-gray-200/70 dark:border-gray-700">
+              <div className="text-gray-500 dark:text-gray-400">১. আসল বিক্রি (সেটেলড)</div>
+              <div className="text-lg font-extrabold text-gray-900 dark:text-white mt-0.5">
+                {formatCurrency(pnl.netRealizedSales)}
+              </div>
+              <div className="text-[11px] text-gray-500 mt-0.5">
+                মোট {sales.totalOrders} টি অর্ডার ডেলিভারি হয়েছে
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-white/90 dark:bg-gray-900/70 border border-emerald-200/70 dark:border-emerald-900/60">
+              <div className="text-emerald-700 dark:text-emerald-400 font-semibold">২. মোট লাভ (বিক্রি − কেনা দাম)</div>
+              <div className="text-lg font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                {formatCurrency(pnl.grossProfit)}
+              </div>
+              <div className="text-[11px] text-gray-500 mt-0.5">
+                লাভের হার: {pnl.grossMarginPct}% (কেনা দাম {formatCurrency(pnl.cogs)})
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-white/90 dark:bg-gray-900/70 border border-purple-200/70 dark:border-purple-900/60">
+              <div className="text-purple-700 dark:text-purple-400 font-semibold">৩. মোট খরচ ও ড্যামেজ</div>
+              <div className="text-lg font-extrabold text-purple-700 dark:text-purple-400 mt-0.5">
+                {formatCurrency(businessHealth.operationalLeakage)}
+              </div>
+              <div className="text-[11px] text-gray-500 mt-0.5">
+                খরচ {formatCurrency(expenses.totalExpenses)} + ড্যামেজ {formatCurrency(damage.totalLossValue)}
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-white/90 dark:bg-gray-900/70 border border-teal-200/70 dark:border-teal-900/60">
+              <div className="text-teal-700 dark:text-teal-400 font-semibold">৪. হাতে নিট লাভ (লাভ − খরচ)</div>
+              <div
+                className={`text-lg font-extrabold mt-0.5 ${
+                  pnl.trueNetProfit >= 0
+                    ? 'text-teal-700 dark:text-teal-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              >
+                {formatCurrency(pnl.trueNetProfit)}
+              </div>
+              <div className="text-[11px] text-gray-500 mt-0.5">
+                ফ্রি স্কিম দেওয়া হয়েছে: {formatCurrency(freeItems.totalCost)}
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* TOP 8 EXECUTIVE KPI CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* 1. Total Inventory */}
@@ -812,11 +871,11 @@ export function ExpensesPage() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  1. Inventory Stock (Cost)
+                  1. গুদামের মাল (Stock)
                 </span>
                 <div className="mt-0.5">
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                    Live Snapshot
+                    বর্তমান লাইভ স্টক
                   </span>
                 </div>
               </div>
@@ -829,9 +888,9 @@ export function ExpensesPage() {
                 {formatCurrency(inventory.totalStockValue)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                <span>Qty: {inventory.totalStockQty.toLocaleString('en-IN')} pcs</span>
+                <span>মোট পিস: {inventory.totalStockQty.toLocaleString('en-IN')}</span>
                 <span className="font-semibold text-blue-600 dark:text-blue-400">
-                  Retail: {formatCurrency(inventory.currentStockWorth)}
+                  বিক্রয়মূল্য: {formatCurrency(inventory.currentStockWorth)}
                 </span>
               </div>
             </div>
@@ -842,11 +901,11 @@ export function ExpensesPage() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  2. Net Realized Sales
+                  2. আসল বিক্রি (Sales)
                 </span>
                 <div className="mt-0.5">
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300">
-                    Selected Period
+                    নির্বাচিত সময়কাল
                   </span>
                 </div>
               </div>
@@ -859,9 +918,9 @@ export function ExpensesPage() {
                 {formatCurrency(pnl.netRealizedSales)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                <span>Settled: {sales.totalOrders} ord</span>
+                <span>সম্পন্ন: {sales.totalOrders} অর্ডার</span>
                 <span className="text-amber-600 dark:text-amber-400 font-medium">
-                  Pending: {sales.pendingOrdersCount} ord
+                  চলমান/বাকি: {sales.pendingOrdersCount} অর্ডার
                 </span>
               </div>
             </div>
@@ -872,11 +931,11 @@ export function ExpensesPage() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-                  3. Gross Profit (মোট লাভ)
+                  3. মোট লাভ (Gross Profit)
                 </span>
                 <div className="mt-0.5">
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                    Sales − COGS
+                    বিক্রি − কেনা দাম
                   </span>
                 </div>
               </div>
@@ -889,7 +948,7 @@ export function ExpensesPage() {
                 {formatCurrency(pnl.grossProfit)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs text-emerald-800 dark:text-emerald-400 font-semibold">
-                <span>COGS: {formatCurrency(pnl.cogs)}</span>
+                <span>কেনা দাম: {formatCurrency(pnl.cogs)}</span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-black">
                   {pnl.grossMarginPct}%
                 </span>
@@ -914,7 +973,7 @@ export function ExpensesPage() {
                       : 'text-rose-800 dark:text-rose-300'
                   }`}
                 >
-                  4. True Net Profit (প্রকৃত লাভ)
+                  4. নিট লাভ (Net Profit)
                 </span>
                 <div className="mt-0.5">
                   <span
@@ -924,7 +983,7 @@ export function ExpensesPage() {
                         : 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
                     }`}
                   >
-                    After Free, Damage & Expenses
+                    খরচ ও ড্যামেজ বাদে হাতে লাভ
                   </span>
                 </div>
               </div>
@@ -947,7 +1006,7 @@ export function ExpensesPage() {
                 {formatCurrency(pnl.trueNetProfit)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs font-medium text-gray-600 dark:text-gray-400">
-                <span>Product Net: {formatCurrency(pnl.productNetProfit)}</span>
+                <span>ফ্রি বাদে হলে: {formatCurrency(pnl.afterFreeNetProfit)}</span>
                 <span className="font-bold">{pnl.netProfitMarginPct}%</span>
               </div>
             </div>
@@ -958,11 +1017,11 @@ export function ExpensesPage() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  5. Cash Collection
+                  5. মোট নগদ আদায় (Cash)
                 </span>
                 <div className="mt-0.5">
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950 text-teal-600 dark:text-teal-300">
-                    Efficiency: {collections.collectionEfficiencyPct}%
+                    আদায়ের হার: {collections.collectionEfficiencyPct}%
                   </span>
                 </div>
               </div>
@@ -975,9 +1034,9 @@ export function ExpensesPage() {
                 {formatCurrency(collections.totalCollectedCash)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                <span>Old Due: {formatCurrency(collections.oldDueCollected)}</span>
+                <span>পুরোনো বাকি আদায়: {formatCurrency(collections.oldDueCollected)}</span>
                 <span className="font-semibold text-amber-600 dark:text-amber-400">
-                  Live Due: {formatCurrency(collections.pendingCollection)}
+                  মোট বাকি: {formatCurrency(collections.pendingCollection)}
                 </span>
               </div>
             </div>
@@ -988,11 +1047,11 @@ export function ExpensesPage() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  6. Operational Expenses
+                  6. গাড়ি, বেতন ও খরচ
                 </span>
                 <div className="mt-0.5">
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950 text-purple-600 dark:text-purple-300">
-                    Selected Period
+                    ব্যাচের পরিচালনা খরচ
                   </span>
                 </div>
               </div>
@@ -1005,22 +1064,22 @@ export function ExpensesPage() {
                 {formatCurrency(expenses.totalExpenses)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                <span>Van: {formatCurrency(expenses.vanRent)}</span>
-                <span>Salary: {formatCurrency(expenses.salary)}</span>
+                <span>ভ্যান: {formatCurrency(expenses.vanRent)}</span>
+                <span>বেতন: {formatCurrency(expenses.salary)}</span>
               </div>
             </div>
           </div>
 
-          {/* 7. Total Operational Leakage (Cost Basis) */}
+          {/* 7. Damage & Free Items */}
           <div className="bg-white dark:bg-gray-800 rounded-xl p-5 shadow-sm border border-gray-200 dark:border-gray-700 hover:shadow-md transition">
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  7. Total Leakage (Cost)
+                  7. ড্যামেজ ও ফ্রি স্কিম
                 </span>
                 <div className="mt-0.5">
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-300">
-                    Exp + Damage + Free
+                    ড্যামেজ (ক্ষতি) ও ফ্রি পণ্য
                   </span>
                 </div>
               </div>
@@ -1030,11 +1089,13 @@ export function ExpensesPage() {
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold text-rose-600 dark:text-rose-400">
-                {formatCurrency(businessHealth.operationalLeakage)}
+                {formatCurrency(damage.totalLossValue)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-                <span>Damage: {formatCurrency(damage.totalLossValue)}</span>
-                <span>Free: {formatCurrency(freeItems.totalCost)}</span>
+                <span>ড্যামেজ: {damage.totalQty} পিস</span>
+                <span className="text-sky-600 dark:text-sky-400 font-semibold">
+                  ফ্রি স্কিম: {formatCurrency(freeItems.totalCost)}
+                </span>
               </div>
             </div>
           </div>
@@ -1044,11 +1105,11 @@ export function ExpensesPage() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                  8. Net Business Worth
+                  8. ব্যবসার নিট সম্পদ
                 </span>
                 <div className="mt-0.5">
                   <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
-                    Live Working Capital
+                    মাল + বাকি − দেনা
                   </span>
                 </div>
               </div>
@@ -1061,8 +1122,8 @@ export function ExpensesPage() {
                 {formatCurrency(businessHealth.netBusinessWorth)}
               </div>
               <div className="flex items-center justify-between mt-1.5 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
-                <span>Stock + Due − Payable</span>
-                <span>Pay: {formatCurrency(businessHealth.supplierPayable)}</span>
+                <span>মার্কেট বাকি: {formatCurrency(businessHealth.marketReceivables)}</span>
+                <span>দেনা: {formatCurrency(businessHealth.supplierPayable)}</span>
               </div>
             </div>
           </div>
@@ -1077,11 +1138,11 @@ export function ExpensesPage() {
                   <Activity className="w-5 h-5" />
                 </span>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-                  Business Health & Working Capital Indicator
+                  ব্যবসার স্বাস্থ্য ও পুঁজির অবস্থান (Business Health & Capital)
                 </h2>
               </div>
               <p className="text-sm text-gray-600 dark:text-gray-300">
-                Operating Cost & Leakage Ratio measures (Operational Expenses + Free Cost + Damage Cost) against Net Realized Sales, alongside live Working Capital (Inventory + Market Dues − Company Payables).
+                মোট বিক্রির বিপরীতে গাড়ি/বেতন/অন্যান্য খরচ ও ড্যামেজের অনুপাত এবং আপনার বর্তমান গুদামের মাল + মার্কেটে পাওনা − কোম্পানির দেনার হিসাব।
               </p>
             </div>
 
@@ -1631,15 +1692,25 @@ export function ExpensesPage() {
                     </div>
                     <div className="flex justify-between px-4 py-2.5 bg-indigo-50/40 dark:bg-indigo-950/20">
                       <span className="font-bold text-gray-900 dark:text-white">
-                        = Net Realized Sales (আসল বিক্রয়)
+                        = ৩. আসল বিক্রি (ডেলিভারি সম্পন্ন • Itemized Sales)
                       </span>
                       <span className="font-extrabold text-indigo-700 dark:text-indigo-300">
                         {formatCurrency(pnl.netRealizedSales)}
                       </span>
                     </div>
+                    {pnl.itemlessSettledSales > 0 && (
+                      <div className="flex justify-between px-4 py-2 text-[11px] bg-slate-50/70 dark:bg-slate-900/30">
+                        <span className="text-gray-500">
+                          (+) ডাইরেক্ট/আইটেম ছাড়া সেটেলড অর্ডার (ক্রয়মূল্য বিহীন)
+                        </span>
+                        <span className="font-semibold text-gray-700 dark:text-gray-300">
+                          {formatCurrency(pnl.itemlessSettledSales)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between px-4 py-2.5">
                       <span className="text-gray-600 dark:text-gray-300">
-                        (−) Cost of Goods Sold / COGS (পণ্যের ক্রয়মূল্য)
+                        (−) বিক্রি হওয়া পণ্যের কেনা দাম (COGS)
                       </span>
                       <span className="font-semibold text-gray-700 dark:text-gray-300">
                         − {formatCurrency(pnl.cogs)}
@@ -1647,7 +1718,7 @@ export function ExpensesPage() {
                     </div>
                     <div className="flex justify-between px-4 py-2.5 bg-emerald-50/50 dark:bg-emerald-950/20">
                       <span className="font-bold text-emerald-900 dark:text-emerald-300">
-                        = Gross Profit (মোট লাভ • {pnl.grossMarginPct}%)
+                        = মোট লাভ (Gross Profit • {pnl.grossMarginPct}%)
                       </span>
                       <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
                         {formatCurrency(pnl.grossProfit)}
@@ -1655,33 +1726,16 @@ export function ExpensesPage() {
                     </div>
                     <div className="flex justify-between px-4 py-2.5">
                       <span className="text-gray-600 dark:text-gray-300">
-                        (−) Free Items Cost (ক্রয়মূল্য • Retail:{' '}
-                        {formatCurrency(pnl.freeItemsRetailValue)})
-                      </span>
-                      <span className="font-semibold text-sky-600 dark:text-sky-400">
-                        − {formatCurrency(pnl.freeItemsCost)}
-                      </span>
-                    </div>
-                    <div className="flex justify-between px-4 py-2.5">
-                      <span className="text-gray-600 dark:text-gray-300">
-                        (−) Damage Loss Cost (ক্রয়মূল্য • Retail:{' '}
+                        (−) ড্যামেজ ক্ষতি (ক্রয়মূল্য • বিক্রয়মূল্য:{' '}
                         {formatCurrency(pnl.damageLossRetailValue)})
                       </span>
                       <span className="font-semibold text-rose-600 dark:text-rose-400">
                         − {formatCurrency(pnl.damageLossCost)}
                       </span>
                     </div>
-                    <div className="flex justify-between px-4 py-2.5 bg-gray-50/80 dark:bg-gray-900/40">
-                      <span className="font-bold text-gray-800 dark:text-gray-200">
-                        = Product Net Margin (ফ্রি ও ড্যামেজ বাদে)
-                      </span>
-                      <span className="font-bold text-gray-900 dark:text-white">
-                        {formatCurrency(pnl.productNetProfit)}
-                      </span>
-                    </div>
                     <div className="flex justify-between px-4 py-2.5">
                       <span className="text-gray-600 dark:text-gray-300">
-                        (−) Operational Expenses (ভ্যান, বেতন, ফুয়েল, খাবার ও অন্যান্য)
+                        (−) গাড়ি, বেতন ও পরিচালনা খরচ (Operational Expenses)
                       </span>
                       <span className="font-semibold text-purple-600 dark:text-purple-400">
                         − {formatCurrency(pnl.operationalExpenses)}
@@ -1695,7 +1749,7 @@ export function ExpensesPage() {
                       }`}
                     >
                       <span className="font-extrabold text-sm text-gray-900 dark:text-white">
-                        = True Operating Net Profit (প্রকৃত নিট লাভ)
+                        = ব্যবসার আসল নিট লাভ (Operating Net Profit)
                       </span>
                       <span
                         className={`font-black text-base ${
@@ -1705,6 +1759,14 @@ export function ExpensesPage() {
                         }`}
                       >
                         {formatCurrency(pnl.trueNetProfit)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between px-4 py-2.5 bg-sky-50/40 dark:bg-sky-950/20 text-[11px]">
+                      <span className="text-sky-800 dark:text-sky-300">
+                        তথ্যসূত্র: ফ্রি/স্কিম পণ্য ({formatCurrency(pnl.freeItemsCost)} ক্রয়মূল্য / {formatCurrency(pnl.freeItemsRetailValue)} বিক্রয়মূল্য) • এটি বাদ দিলে:
+                      </span>
+                      <span className="font-bold text-sky-900 dark:text-sky-200">
+                        {formatCurrency(pnl.afterFreeNetProfit)}
                       </span>
                     </div>
                   </div>

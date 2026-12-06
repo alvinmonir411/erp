@@ -14,6 +14,7 @@ export interface BusinessOverviewPnL {
   grossOrderValue: number;
   returnedAndCancelledValue: number;
   netRealizedSales: number;
+  itemlessSettledSales: number;
   cogs: number;
   grossProfit: number;
   grossMarginPct: number;
@@ -24,6 +25,7 @@ export interface BusinessOverviewPnL {
   productNetProfit: number;
   operationalExpenses: number;
   trueNetProfit: number;
+  afterFreeNetProfit: number;
   netProfitMarginPct: number;
 }
 
@@ -107,6 +109,7 @@ export interface BusinessOverviewResponse {
     totalGrossProfit: number;
     totalProductNetProfit: number;
     totalNetProfit: number;
+    afterFreeNetProfit: number;
     totalSalesAmount: number;
     totalCostAmount: number;
     overallProfitMarginPct: number;

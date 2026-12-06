@@ -1335,20 +1335,25 @@ export class AnalyticsService {
           ) / 10
         : 0;
 
-    // True Operating Net Profit = Product Net Margin - Operational Expenses
-    const trueOperatingNetProfit = this.roundMoney(
-      overallTotalProductNetProfit - grandTotalExpenses,
+    // True Operating Net Profit = Gross Profit - Damage Cost - Operational Expenses
+    // (Free Scheme items are tracked separately so company-sponsored trade offers don't create a false operating loss)
+    const operatingNetProfit = this.roundMoney(
+      overallTotalGrossProfit - totalDamageLoss - grandTotalExpenses,
+    );
+    const afterFreeNetProfit = this.roundMoney(
+      operatingNetProfit - totalFreeCost,
     );
     const netProfitMarginPct =
       overallTotalSalesForProfit > 0
-        ? Math.round((trueOperatingNetProfit / overallTotalSalesForProfit) * 1000) /
+        ? Math.round((operatingNetProfit / overallTotalSalesForProfit) * 1000) /
           10
         : 0;
 
     const companyProfits = {
       totalGrossProfit: overallTotalGrossProfit,
       totalProductNetProfit: overallTotalProductNetProfit,
-      totalNetProfit: trueOperatingNetProfit,
+      totalNetProfit: operatingNetProfit,
+      afterFreeNetProfit,
       totalSalesAmount: overallTotalSalesForProfit,
       totalCostAmount: overallTotalCostForProfit,
       overallProfitMarginPct,
@@ -1401,9 +1406,9 @@ export class AnalyticsService {
     }
     supplierPayable = this.roundMoney(supplierPayable);
 
-    // Canonical Operational Leakage (all on Cost/Cash basis)
+    // Operational Leakage = Cash Expenses + Physical Damage Loss (Free Scheme tracked separately)
     const operationalLeakage = this.roundMoney(
-      grandTotalExpenses + totalDamageLoss + totalFreeCost,
+      grandTotalExpenses + totalDamageLoss,
     );
 
     // Measure leakage against Realized Sales (Operating Cost Ratio) & Gross Profit
@@ -1411,6 +1416,9 @@ export class AnalyticsService {
     const pnlNetRealizedSales = isItemScoped
       ? overallTotalSalesForProfit
       : overallTotalSalesForProfit || totalSalesAmount;
+    const itemlessSettledSales = isItemScoped
+      ? 0
+      : this.roundMoney(Math.max(0, totalSalesAmount - overallTotalSalesForProfit));
     const pnlGrossOrderValue = isItemScoped
       ? this.roundMoney(filteredGrossOrderValue)
       : grossOrderValue;
@@ -1440,11 +1448,11 @@ export class AnalyticsService {
 
     let healthStatus: 'HEALTHY' | 'ATTENTION_NEEDED' | 'HIGH_RISK' | 'CRITICAL' =
       'HEALTHY';
-    let healthLabel = 'সন্তুষ্টজনক (Healthy)';
+    let healthLabel = 'ভালো অবস্থায় (Healthy)';
     let healthBadgeColor = 'emerald';
 
     if (
-      trueOperatingNetProfit < 0 &&
+      operatingNetProfit < 0 &&
       (salesBasis > 0 || operationalLeakage > 0)
     ) {
       healthStatus = 'CRITICAL';
@@ -1468,6 +1476,7 @@ export class AnalyticsService {
       grossOrderValue: pnlGrossOrderValue,
       returnedAndCancelledValue: pnlReturnedAndCancelledValue,
       netRealizedSales: pnlNetRealizedSales,
+      itemlessSettledSales,
       cogs: overallTotalCostForProfit,
       grossProfit: overallTotalGrossProfit,
       grossMarginPct: overallProfitMarginPct,
@@ -1477,7 +1486,8 @@ export class AnalyticsService {
       damageLossRetailValue: totalDamageRetailValue,
       productNetProfit: overallTotalProductNetProfit,
       operationalExpenses: grandTotalExpenses,
-      trueNetProfit: trueOperatingNetProfit,
+      trueNetProfit: operatingNetProfit,
+      afterFreeNetProfit,
       netProfitMarginPct,
     };
 
@@ -1489,18 +1499,18 @@ export class AnalyticsService {
     if (companyProfitsList.length > 0 && companyProfitsList[0].grossProfit > 0) {
       insights.push({
         type: 'success',
-        title: `সর্বোচ্চ লাভজনক কোম্পানি: ${companyProfitsList[0].companyName}`,
-        description: `এই কোম্পানি থেকে আসল বিক্রয় ৳ ${companyProfitsList[0].totalSalesAmount.toLocaleString('en-IN')}, মোট লাভ ৳ ${companyProfitsList[0].grossProfit.toLocaleString('en-IN')} (ফ্রি ও ড্যামেজ বাদে ৳ ${companyProfitsList[0].netProfit.toLocaleString('en-IN')}, মার্জিন ${companyProfitsList[0].profitMarginPct}%)।`,
+        title: `সবচেয়ে বেশি লাভ করা কোম্পানি: ${companyProfitsList[0].companyName}`,
+        description: `বিক্রি ৳ ${companyProfitsList[0].totalSalesAmount.toLocaleString('en-IN')}, মোট লাভ ৳ ${companyProfitsList[0].grossProfit.toLocaleString('en-IN')} (মার্জিন ${companyProfitsList[0].profitMarginPct}%)।`,
       });
     }
 
     insights.push({
-      type: trueOperatingNetProfit >= 0 ? 'success' : 'danger',
+      type: operatingNetProfit >= 0 ? 'success' : 'danger',
       title:
-        trueOperatingNetProfit >= 0
-          ? 'প্রকৃত নিট লাভ (True Operating Net Profit)'
-          : 'অপারেটিং নিট ক্ষতি সতর্কতা (Net Loss)',
-      description: `মোট লাভ ৳ ${overallTotalGrossProfit.toLocaleString('en-IN')} থেকে ফ্রি (৳ ${totalFreeCost.toLocaleString('en-IN')}), ড্যামেজ (৳ ${totalDamageLoss.toLocaleString('en-IN')}) ও পরিচালনা খরচ (৳ ${grandTotalExpenses.toLocaleString('en-IN')}) বাদ দিয়ে প্রকৃত নিট লাভ ৳ ${trueOperatingNetProfit.toLocaleString('en-IN')} (${netProfitMarginPct}%)।`,
+        operatingNetProfit >= 0
+          ? 'ব্যবসার আসল নিট লাভ (খরচ ও ড্যামেজ বাদে)'
+          : 'অপারেটিং ক্ষতির সতর্কতা (খরচ লাভের চেয়ে বেশি)',
+      description: `মোট লাভ ৳ ${overallTotalGrossProfit.toLocaleString('en-IN')} থেকে ড্যামেজ (৳ ${totalDamageLoss.toLocaleString('en-IN')}) ও গাড়ি/বেতন/খরচ (৳ ${grandTotalExpenses.toLocaleString('en-IN')}) বাদ দিয়ে হাতে নিট লাভ ৳ ${operatingNetProfit.toLocaleString('en-IN')} (${netProfitMarginPct}%)।`,
     });
 
     const routeBreakdown = Array.from(routeExpenseMap.entries())
@@ -1619,9 +1629,9 @@ export class AnalyticsService {
     ].filter((item) => item.amount > 0);
 
     const operationalLeakageBreakdown = [
-      { name: 'ডেলিভারি খরচ (Expenses)', amount: grandTotalExpenses },
+      { name: 'ডেলিভারি খরচ (ভ্যান/বেতন/তেল)', amount: grandTotalExpenses },
       { name: 'ড্যামেজ ক্ষতি (Damage Cost)', amount: totalDamageLoss },
-      { name: 'ফ্রি মালামাল খরচ (Free Cost)', amount: totalFreeCost },
+      { name: 'ফ্রি/স্কিম পণ্য (তথ্যসূত্র)', amount: totalFreeCost },
     ];
 
     const companyProfitBreakdown = companyProfitsList.map((c) => ({
