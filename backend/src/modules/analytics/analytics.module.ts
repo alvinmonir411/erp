@@ -8,6 +8,9 @@ import { DispatchBatch } from '../delivery-ops/entities/dispatch-batch.entity';
 import { DispatchBatchExpense } from '../delivery-ops/entities/dispatch-batch-expense.entity';
 import { DamageRecord } from '../delivery-ops/entities/damage-record.entity';
 import { Due } from '../dues/entities/due.entity';
+import { DueCollection } from '../dues/entities/due-collection.entity';
+import { Purchase } from '../purchases/entities/purchase.entity';
+import { CompanyPayment } from '../purchases/entities/company-payment.entity';
 
 @Module({
   imports: [
@@ -19,6 +22,9 @@ import { Due } from '../dues/entities/due.entity';
       DispatchBatchExpense,
       DamageRecord,
       Due,
+      DueCollection,
+      Purchase,
+      CompanyPayment,
     ]),
   ],
   controllers: [AnalyticsController],

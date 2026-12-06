@@ -3,6 +3,7 @@ import { AnalyticsService } from './analytics.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 
 @Controller('analytics')
@@ -13,6 +14,7 @@ export class AnalyticsController {
 
   @Get('business-overview')
   async getBusinessOverview(
+    @CurrentUser() user: any,
     @Query('datePreset') datePreset?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
@@ -21,14 +23,17 @@ export class AnalyticsController {
     @Query('companyId') companyId?: string,
     @Query('productId') productId?: string,
   ) {
-    return this.analyticsService.getBusinessOverview({
-      datePreset,
-      startDate,
-      endDate,
-      routeId: routeId ? Number(routeId) : undefined,
-      deliveryManId,
-      companyId: companyId ? Number(companyId) : undefined,
-      productId: productId ? Number(productId) : undefined,
-    });
+    return this.analyticsService.getBusinessOverview(
+      {
+        datePreset,
+        startDate,
+        endDate,
+        routeId: routeId ? Number(routeId) : undefined,
+        deliveryManId,
+        companyId: companyId ? Number(companyId) : undefined,
+        productId: productId ? Number(productId) : undefined,
+      },
+      user,
+    );
   }
 }
