@@ -7,6 +7,7 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Plus,
+  Minus,
   Trash2,
   Send,
   CheckCircle,
@@ -19,14 +20,12 @@ import {
   Sparkles,
   AlertCircle,
   RefreshCw,
-  Layers,
   ChevronDown,
   Search,
   X,
   PackageOpen,
   ShoppingCart,
   Truck,
-  Building2,
   ShieldCheck,
   Check,
 } from 'lucide-react';
@@ -119,8 +118,12 @@ function ProductSearchInput({
 
       menu.style.display = 'block';
       const margin = 12;
-      const spaceBelow = window.innerHeight - rect.bottom - margin;
-      const spaceAbove = rect.top - margin;
+      const vv = window.visualViewport;
+      const viewportHeight = vv ? vv.height : window.innerHeight;
+      const viewportTop = vv ? vv.offsetTop : 0;
+      const viewportBottom = viewportTop + viewportHeight;
+      const spaceBelow = viewportBottom - rect.bottom - margin;
+      const spaceAbove = rect.top - viewportTop - margin;
       const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
       const dropdownWidth = Math.min(Math.max(rect.width, 320), window.innerWidth - margin * 2);
       const left = Math.min(Math.max(margin, rect.left), window.innerWidth - dropdownWidth - margin);
@@ -130,20 +133,24 @@ function ProductSearchInput({
       if (openUpward) {
         menu.style.top = 'auto';
         menu.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-        menu.style.maxHeight = `${Math.min(256, Math.max(140, spaceAbove))}px`;
+        menu.style.maxHeight = `${Math.min(280, Math.max(140, spaceAbove))}px`;
       } else {
         menu.style.bottom = 'auto';
         menu.style.top = `${rect.bottom + 4}px`;
-        menu.style.maxHeight = `${Math.min(256, Math.max(140, spaceBelow))}px`;
+        menu.style.maxHeight = `${Math.min(280, Math.max(140, spaceBelow))}px`;
       }
     };
 
     syncPosition();
     window.addEventListener('scroll', syncPosition, true);
     window.addEventListener('resize', syncPosition);
+    window.visualViewport?.addEventListener('resize', syncPosition);
+    window.visualViewport?.addEventListener('scroll', syncPosition);
     return () => {
       window.removeEventListener('scroll', syncPosition, true);
       window.removeEventListener('resize', syncPosition);
+      window.visualViewport?.removeEventListener('resize', syncPosition);
+      window.visualViewport?.removeEventListener('scroll', syncPosition);
     };
   }, [line.showResults]);
 
@@ -159,11 +166,13 @@ function ProductSearchInput({
     [products, query],
   );
 
+  const inputText = line.productId ? line.productName : line.searchText || '';
+
   return (
     <div className="relative product-row-container">
       <div ref={anchorRef} className="relative">
         <Search
-          className={`absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 ${
+          className={`absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none ${
             compact ? 'w-3.5 h-3.5' : 'w-4 h-4'
           }`}
         />
@@ -172,10 +181,10 @@ function ProductSearchInput({
           placeholder={placeholder}
           className={
             compact
-              ? 'w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition shadow-2xs'
-              : 'w-full rounded-2xl border border-slate-200 bg-white pl-9 pr-3 py-2.5 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition'
+              ? 'w-full rounded-xl border border-slate-200 bg-white pl-8 pr-8 py-2 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition shadow-2xs'
+              : 'w-full min-h-[44px] rounded-2xl border border-slate-200 bg-white pl-10 pr-10 py-2.5 text-base sm:text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition shadow-2xs'
           }
-          value={line.productId ? line.productName : line.searchText || ''}
+          value={inputText}
           onChange={(e) => onSearchChange(e.target.value)}
           onFocus={onOpen}
           onClick={onOpen}
@@ -185,6 +194,21 @@ function ProductSearchInput({
             }
           }}
         />
+        {inputText && (
+          <button
+            type="button"
+            aria-label="Clear product search"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onSearchChange('');
+            }}
+            className={`absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition ${
+              compact ? 'h-6 w-6' : 'h-8 w-8'
+            }`}
+          >
+            <X className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+          </button>
+        )}
       </div>
 
       {line.productId > 0 &&
@@ -233,10 +257,10 @@ function ProductSearchInput({
                       if (isOutOfStock) return;
                       onSelect(p);
                     }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition border-b border-slate-50 last:border-0 ${
+                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-3 sm:py-2.5 min-h-[48px] sm:min-h-0 text-left text-sm sm:text-xs transition border-b border-slate-50 last:border-0 ${
                       isOutOfStock
                         ? 'opacity-40 cursor-not-allowed bg-slate-50'
-                        : 'hover:bg-indigo-50/50 cursor-pointer'
+                        : 'hover:bg-indigo-50/50 active:bg-indigo-50 cursor-pointer'
                     }`}
                   >
                     <div className="flex-1 pr-2">
@@ -497,6 +521,17 @@ export function FastTrackDispatchPage() {
   const totalFreeQty = lines.reduce((sum, l) => sum + Number(l.freeQuantity), 0);
 
   const isFormValid = !!orderDate && !!routeId && !!assignedDeliveryManId && lines.length > 0 && lines.every(l => l.productId > 0);
+  const mobileMissingStep = !orderDate
+    ? 'Select dispatch date'
+    : !routeId
+    ? 'Select a route'
+    : !assignedDeliveryManId
+    ? 'Select delivery person'
+    : lines.length === 0
+    ? 'Add at least 1 product'
+    : lines.some((l) => l.productId === 0)
+    ? 'Select product for all rows'
+    : '';
 
   const buildSnapshot = (): FastTrackSnapshot => ({
     orderDate,
@@ -643,9 +678,9 @@ export function FastTrackDispatchPage() {
   if (isLoading) return <LoadingBlock label="Loading fast-track dispatch form..." />;
 
   return (
-    <div className="space-y-6 pb-24 max-w-[1600px] mx-auto">
+    <div className="space-y-4 sm:space-y-6 pb-40 lg:pb-16 max-w-[1600px] mx-auto">
       {/* Top Header & Breadcrumb */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 shadow-xs">
         <div className="flex items-center gap-3">
           <Link
             href="/delivery-ops"
@@ -653,24 +688,24 @@ export function FastTrackDispatchPage() {
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 border border-cyan-200 text-cyan-700 text-[10px] font-black uppercase tracking-wider">
                 <Zap className="h-3 w-3 fill-cyan-500 text-cyan-500" /> Fast-Track
               </span>
             </div>
-            <h1 className="mt-0.5 text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+            <h1 className="mt-0.5 text-base sm:text-xl font-black text-slate-900 tracking-tight truncate">
               Instant Order & Challan
             </h1>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={handleSaveDraft}
-              className="rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-indigo-700 transition hover:bg-indigo-100"
+              className="min-h-[36px] rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-indigo-700 transition hover:bg-indigo-100 active:scale-95 cursor-pointer"
             >
               Save Draft
             </button>
@@ -678,7 +713,7 @@ export function FastTrackDispatchPage() {
               <button
                 type="button"
                 onClick={handleResumeDraft}
-                className="rounded-xl border border-cyan-200 bg-cyan-50 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-cyan-700 transition hover:bg-cyan-100"
+                className="min-h-[36px] rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-cyan-700 transition hover:bg-cyan-100 active:scale-95 cursor-pointer"
               >
                 Resume
               </button>
@@ -687,14 +722,14 @@ export function FastTrackDispatchPage() {
               <button
                 type="button"
                 onClick={handleDuplicatePrevious}
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-emerald-700 transition hover:bg-emerald-100"
+                className="min-h-[36px] rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-700 transition hover:bg-emerald-100 active:scale-95 cursor-pointer"
               >
                 Duplicate
               </button>
             )}
           </div>
-          <div className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-xs font-bold text-slate-700">
-            <Calendar className="h-3.5 w-3.5 text-indigo-600" />
+          <div className="min-h-[36px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs font-bold text-slate-700">
+            <Calendar className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
             <span>{orderDate}</span>
           </div>
         </div>
@@ -719,7 +754,7 @@ export function FastTrackDispatchPage() {
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {/* Date Input */}
-              <div className="space-y-1">
+              <div className="space-y-1.5 sm:space-y-1">
                 <label className="flex items-center gap-1 text-xs font-bold text-slate-700">
                   <Calendar className="w-3.5 h-3.5 text-cyan-600" />
                   <span>Date</span>
@@ -729,12 +764,12 @@ export function FastTrackDispatchPage() {
                   type="date"
                   value={orderDate}
                   onChange={(e) => setOrderDate(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 sm:py-2 text-base sm:text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs"
                 />
               </div>
 
               {/* Route Input */}
-              <div className="relative space-y-1" ref={routeRef}>
+              <div className="relative space-y-1.5 sm:space-y-1" ref={routeRef}>
                 <label className="flex items-center gap-1 text-xs font-bold text-slate-700">
                   <MapPin className="w-3.5 h-3.5 text-cyan-600" />
                   <span>Route</span>
@@ -744,7 +779,7 @@ export function FastTrackDispatchPage() {
                   <input
                     type="text"
                     placeholder="Select route..."
-                    className={`w-full rounded-xl border px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs pr-8 ${
+                    className={`w-full min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 sm:py-2 text-base sm:text-xs font-bold focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs pr-9 ${
                       routeId ? 'border-cyan-300 bg-cyan-50/30 text-cyan-900' : 'border-slate-200 bg-slate-50/70 text-slate-800 focus:bg-white'
                     }`}
                     value={routeSearch}
@@ -754,12 +789,31 @@ export function FastTrackDispatchPage() {
                       setShowRouteResults(true);
                     }}
                     onFocus={() => setShowRouteResults(true)}
+                    onClick={() => setShowRouteResults(true)}
                   />
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  {routeSearch ? (
+                    <button
+                      type="button"
+                      aria-label="Clear route"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setRouteSearch('');
+                        setRouteId('');
+                        setShopId('');
+                        setShopSearch('');
+                        setShowRouteResults(true);
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  )}
                 </div>
 
                 {showRouteResults && (
-                  <div className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-in fade-in slide-in-from-top-1">
+                  <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-in fade-in slide-in-from-top-1">
                     {routes.filter((r) => r.name.toLowerCase().includes(routeSearch.toLowerCase())).length === 0 ? (
                       <div className="p-3 text-center text-xs text-slate-400 font-bold">No routes found</div>
                     ) : (
@@ -769,22 +823,23 @@ export function FastTrackDispatchPage() {
                           <button
                             key={r.id}
                             type="button"
-                            onClick={() => {
+                            onMouseDown={(e) => {
+                              e.preventDefault();
                               setRouteId(r.id);
                               setRouteSearch(r.name);
                               setShowRouteResults(false);
                               setShopId('');
                               setShopSearch('');
                             }}
-                            className={`w-full rounded-xl px-3.5 py-2.5 text-left text-xs transition flex items-center justify-between font-bold ${
+                            className={`w-full min-h-[44px] sm:min-h-0 rounded-xl px-3.5 py-3 sm:py-2.5 text-left text-sm sm:text-xs transition flex items-center justify-between font-bold ${
                               routeId === r.id ? 'bg-cyan-50 text-cyan-900' : 'text-slate-700 hover:bg-slate-50'
                             }`}
                           >
                             <span className="flex items-center gap-2">
-                              <MapPin className="w-3.5 h-3.5 text-cyan-600" />
-                              {r.name}
+                              <MapPin className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                              <span>{r.name}</span>
                             </span>
-                            {routeId === r.id && <Check className="w-4 h-4 text-cyan-600" />}
+                            {routeId === r.id && <Check className="w-4 h-4 text-cyan-600 shrink-0" />}
                           </button>
                         ))
                     )}
@@ -793,7 +848,7 @@ export function FastTrackDispatchPage() {
               </div>
 
               {/* Delivery Personnel Select */}
-              <div className="space-y-1">
+              <div className="space-y-1.5 sm:space-y-1">
                 <label className="flex items-center gap-1 text-xs font-bold text-slate-700">
                   <User className="w-3.5 h-3.5 text-cyan-600" />
                   <span>Delivery Person</span>
@@ -803,7 +858,7 @@ export function FastTrackDispatchPage() {
                   <select
                     value={assignedDeliveryManId}
                     onChange={(e) => setAssignedDeliveryManId(e.target.value)}
-                    className={`w-full rounded-xl border px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition appearance-none cursor-pointer shadow-2xs ${
+                    className={`w-full min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 sm:py-2 pr-8 text-base sm:text-xs font-bold focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition appearance-none cursor-pointer shadow-2xs ${
                       assignedDeliveryManId ? 'border-cyan-300 bg-cyan-50/30 text-cyan-900' : 'border-slate-200 bg-slate-50/70 text-slate-800 focus:bg-white'
                     }`}
                   >
@@ -819,7 +874,7 @@ export function FastTrackDispatchPage() {
               </div>
 
               {/* Shop Select (Optional) */}
-              <div className="relative space-y-1" ref={shopRef}>
+              <div className="relative space-y-1.5 sm:space-y-1" ref={shopRef}>
                 <label className="flex items-center gap-1 text-xs font-bold text-slate-700">
                   <Store className="w-3.5 h-3.5 text-cyan-600" />
                   <span>Shop (Optional)</span>
@@ -828,7 +883,7 @@ export function FastTrackDispatchPage() {
                   <input
                     type="text"
                     placeholder={routeId ? 'Search shop...' : 'Select route first'}
-                    className={`w-full rounded-xl border px-3 py-2 text-xs font-bold focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs pr-8 ${
+                    className={`w-full min-h-[44px] sm:min-h-0 rounded-xl border px-3 py-2.5 sm:py-2 text-base sm:text-xs font-bold focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs pr-9 ${
                       !routeId
                         ? 'bg-slate-100 cursor-not-allowed text-slate-400 border-slate-200'
                         : shopId
@@ -843,12 +898,29 @@ export function FastTrackDispatchPage() {
                       setShowShopResults(true);
                     }}
                     onFocus={() => routeId && setShowShopResults(true)}
+                    onClick={() => routeId && setShowShopResults(true)}
                   />
-                  <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  {routeId && shopSearch ? (
+                    <button
+                      type="button"
+                      aria-label="Clear shop"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setShopSearch('');
+                        setShopId('');
+                        setShowShopResults(true);
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                  )}
                 </div>
 
                 {routeId && showShopResults && (
-                  <div className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-in fade-in slide-in-from-top-1">
+                  <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl animate-in fade-in slide-in-from-top-1">
                     {filteredShops.filter((s) => s.name.toLowerCase().includes(shopSearch.toLowerCase())).length === 0 ? (
                       <div className="p-3 text-center text-xs text-slate-400 font-bold">No shops found</div>
                     ) : (
@@ -864,15 +936,15 @@ export function FastTrackDispatchPage() {
                               setShopSearch(s.name);
                               setShowShopResults(false);
                             }}
-                            className={`w-full rounded-xl px-3.5 py-2.5 text-left text-xs transition flex items-center justify-between font-bold ${
+                            className={`w-full min-h-[44px] sm:min-h-0 rounded-xl px-3.5 py-3 sm:py-2.5 text-left text-sm sm:text-xs transition flex items-center justify-between font-bold ${
                               shopId === s.id ? 'bg-cyan-50 text-cyan-900' : 'text-slate-700 hover:bg-slate-50'
                             }`}
                           >
                             <span className="flex items-center gap-2">
-                              <Store className="w-3.5 h-3.5 text-cyan-600" />
-                              {s.name}
+                              <Store className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                              <span>{s.name}</span>
                             </span>
-                            {shopId === s.id && <Check className="w-4 h-4 text-cyan-600" />}
+                            {shopId === s.id && <Check className="w-4 h-4 text-cyan-600 shrink-0" />}
                           </button>
                         ))
                     )}
@@ -883,7 +955,7 @@ export function FastTrackDispatchPage() {
 
             {/* Market Area & Dispatch Note */}
             <div className="grid gap-3 sm:grid-cols-2 pt-2 border-t border-slate-100">
-              <div className="space-y-1">
+              <div className="space-y-1.5 sm:space-y-1">
                 <label className="flex items-center gap-1 text-xs font-bold text-slate-700">
                   <MapPin className="w-3.5 h-3.5 text-slate-400" />
                   <span>Area / Location</span>
@@ -892,11 +964,11 @@ export function FastTrackDispatchPage() {
                   value={marketArea}
                   onChange={(e) => setMarketArea(e.target.value)}
                   placeholder="e.g. Chawkbazar..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 sm:py-2 text-base sm:text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs"
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5 sm:space-y-1">
                 <label className="flex items-center gap-1 text-xs font-bold text-slate-700">
                   <FileText className="w-3.5 h-3.5 text-slate-400" />
                   <span>Note (Optional)</span>
@@ -905,7 +977,7 @@ export function FastTrackDispatchPage() {
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Dispatch instructions..."
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs"
+                  className="w-full min-h-[44px] sm:min-h-0 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 sm:py-2 text-base sm:text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500 outline-none transition shadow-2xs"
                 />
               </div>
             </div>
@@ -1082,109 +1154,186 @@ export function FastTrackDispatchPage() {
 
             {/* Mobile View */}
             <div className="lg:hidden divide-y divide-slate-100">
-              {lines.map((line, idx) => (
-                <div key={idx} className="p-4 space-y-3 bg-white">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                      Item #{idx + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeLine(idx)}
-                      className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-
-                  <ProductSearchInput
-                    line={line}
-                    products={allProducts}
-                    stockMap={stockMap}
-                    placeholder="Search product..."
-                    compact={false}
-                    onSearchChange={(val) => {
-                      setLines((prev) =>
-                        prev.map((item, i) =>
-                          i === idx
-                            ? { ...item, searchText: val, showResults: true, productId: 0 }
-                            : { ...item, showResults: false },
-                        ),
-                      );
-                    }}
-                    onOpen={() => {
-                      setLines((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, showResults: true } : { ...item, showResults: false },
-                        ),
-                      );
-                    }}
-                    onClose={() => {
-                      setLines((prev) =>
-                        prev.map((item, i) => (i === idx ? { ...item, showResults: false } : item)),
-                      );
-                    }}
-                    onSelect={(p) => {
-                      updateLine(idx, {
-                        productId: p.id,
-                        productName: p.name,
-                        unitPrice: p.salePrice,
-                        showResults: false,
-                        searchText: p.name,
-                        companyId: p.companyId,
-                        companyName: p.company?.name || '',
-                      });
-                    }}
-                  />
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-[10px] font-bold text-slate-500">Quantity (Qty)</label>
-                      <input
-                        type="number"
-                        min="1"
-                        value={line.quantity || ''}
-                        onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
-                        className="w-full mt-1 rounded-xl border border-slate-200 bg-slate-50 p-2 text-center font-black text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] font-bold text-emerald-600">Free Qty</label>
-                      <input
-                        type="number"
-                        min="0"
-                        value={line.freeQuantity || ''}
-                        onChange={(e) => updateLine(idx, { freeQuantity: Number(e.target.value) })}
-                        className="w-full mt-1 rounded-xl border border-slate-200 bg-slate-50 p-2 text-center font-black text-emerald-700 text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <div>
-                      <p className="text-[10px] text-slate-400 font-bold">Total Amount</p>
-                      <p className="text-sm font-black text-indigo-700">{formatCurrency(line.lineTotal)}</p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <input
-                        type="number"
-                        placeholder="Discount"
-                        value={line.discountValue || ''}
-                        onChange={(e) => updateLine(idx, { discountValue: Number(e.target.value) })}
-                        className="w-16 rounded-xl border border-slate-200 p-1.5 text-center text-xs font-bold"
-                      />
-                      <select
-                        value={line.discountType}
-                        onChange={(e) => updateLine(idx, { discountType: e.target.value as any })}
-                        className="rounded-xl bg-slate-100 p-1.5 text-xs font-bold"
+              {lines.map((line, idx) => {
+                const availableStock = line.productId > 0 ? stockMap[line.productId] || 0 : 0;
+                return (
+                  <div key={idx} className="p-3.5 sm:p-4 space-y-3.5 bg-white">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                          Item #{idx + 1}
+                        </span>
+                        {line.productId > 0 && (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-black ${
+                              availableStock <= 10
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            }`}
+                          >
+                            Stock: {availableStock}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Remove item ${idx + 1}`}
+                        onClick={() => removeLine(idx)}
+                        className="h-9 w-9 flex items-center justify-center rounded-xl bg-rose-50 text-rose-500 hover:bg-rose-100 active:scale-95 transition"
                       >
-                        <option value="FIXED">৳</option>
-                        <option value="PERCENT">%</option>
-                      </select>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <ProductSearchInput
+                      line={line}
+                      products={allProducts}
+                      stockMap={stockMap}
+                      placeholder="Search product..."
+                      compact={false}
+                      onSearchChange={(val) => {
+                        setLines((prev) =>
+                          prev.map((item, i) =>
+                            i === idx
+                              ? { ...item, searchText: val, showResults: true, productId: 0 }
+                              : { ...item, showResults: false },
+                          ),
+                        );
+                      }}
+                      onOpen={() => {
+                        setLines((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, showResults: true } : { ...item, showResults: false },
+                          ),
+                        );
+                      }}
+                      onClose={() => {
+                        setLines((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, showResults: false } : item)),
+                        );
+                      }}
+                      onSelect={(p) => {
+                        updateLine(idx, {
+                          productId: p.id,
+                          productName: p.name,
+                          unitPrice: p.salePrice,
+                          showResults: false,
+                          searchText: p.name,
+                          companyId: p.companyId,
+                          companyName: p.company?.name || '',
+                        });
+                      }}
+                    />
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[11px] font-bold text-slate-600">Quantity (Qty)</label>
+                        <div className="mt-1 flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                          <button
+                            type="button"
+                            aria-label="Decrease quantity"
+                            onClick={() => updateLine(idx, { quantity: Math.max(1, Number(line.quantity || 0) - 1) })}
+                            className="h-11 w-10 flex items-center justify-center text-slate-600 hover:bg-slate-200/70 active:bg-slate-200 transition shrink-0"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            value={line.quantity === 0 ? '' : line.quantity}
+                            onChange={(e) =>
+                              updateLine(idx, {
+                                quantity: e.target.value === '' ? 0 : Number(e.target.value),
+                              })
+                            }
+                            className="w-full min-w-0 bg-transparent py-2 text-center font-black text-base sm:text-xs text-slate-900 outline-none"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Increase quantity"
+                            onClick={() => updateLine(idx, { quantity: Number(line.quantity || 0) + 1 })}
+                            className="h-11 w-10 flex items-center justify-center text-indigo-600 hover:bg-indigo-50 active:bg-indigo-100 transition shrink-0"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="text-[11px] font-bold text-emerald-700">Free Qty</label>
+                        <div className="mt-1 flex items-center rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                          <button
+                            type="button"
+                            aria-label="Decrease free quantity"
+                            onClick={() =>
+                              updateLine(idx, { freeQuantity: Math.max(0, Number(line.freeQuantity || 0) - 1) })
+                            }
+                            className="h-11 w-10 flex items-center justify-center text-slate-600 hover:bg-slate-200/70 active:bg-slate-200 transition shrink-0"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min="0"
+                            value={line.freeQuantity === 0 ? '' : line.freeQuantity}
+                            placeholder="0"
+                            onChange={(e) =>
+                              updateLine(idx, {
+                                freeQuantity: e.target.value === '' ? 0 : Number(e.target.value),
+                              })
+                            }
+                            className="w-full min-w-0 bg-transparent py-2 text-center font-black text-emerald-700 text-base sm:text-xs outline-none"
+                          />
+                          <button
+                            type="button"
+                            aria-label="Increase free quantity"
+                            onClick={() => updateLine(idx, { freeQuantity: Number(line.freeQuantity || 0) + 1 })}
+                            className="h-11 w-10 flex items-center justify-center text-emerald-600 hover:bg-emerald-50 active:bg-emerald-100 transition shrink-0"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
+                      <div>
+                        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Line Total</p>
+                        <p className="text-base font-black text-indigo-700">{formatCurrency(line.lineTotal)}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-bold text-slate-500">Disc:</span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          placeholder="0"
+                          value={line.discountValue === 0 ? '' : line.discountValue}
+                          onChange={(e) =>
+                            updateLine(idx, {
+                              discountValue: e.target.value === '' ? 0 : Number(e.target.value),
+                            })
+                          }
+                          className="w-20 min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-center text-base sm:text-xs font-bold outline-none focus:bg-white focus:border-indigo-500"
+                        />
+                        <select
+                          value={line.discountType}
+                          onChange={(e) =>
+                            updateLine(idx, {
+                              discountType: e.target.value as 'FIXED' | 'PERCENT',
+                            })
+                          }
+                          className="min-h-[42px] rounded-xl bg-slate-100 border border-slate-200 px-3 py-1.5 text-sm font-black text-slate-700"
+                        >
+                          <option value="FIXED">৳</option>
+                          <option value="PERCENT">%</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Empty State */}
@@ -1201,14 +1350,14 @@ export function FastTrackDispatchPage() {
             )}
 
             {/* Add Line Bottom Button */}
-            <div className="p-4 sm:p-6 border-t border-slate-100 bg-slate-50/40">
+            <div className="p-3.5 sm:p-6 border-t border-slate-100 bg-slate-50/40">
               <button
                 type="button"
                 onClick={addLine}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 py-3.5 text-xs font-black text-indigo-700 hover:bg-indigo-50 hover:border-indigo-300 transition-all active:scale-99 cursor-pointer"
+                className="flex w-full min-h-[46px] items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 py-3.5 text-sm sm:text-xs font-black text-indigo-700 hover:bg-indigo-50 hover:border-indigo-300 transition-all active:scale-99 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
-                <span>+ Add Product Row</span>
+                <span>Add Product Row</span>
               </button>
             </div>
           </div>
@@ -1361,21 +1510,30 @@ export function FastTrackDispatchPage() {
         </div>
       </div>
 
-      {/* Mobile Sticky Floating Bar */}
-      <div className="fixed bottom-0 left-0 right-0 p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 lg:hidden z-40 shadow-2xl">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-bold text-slate-500">Total Dispatch Value</p>
-            <p className="text-base font-black text-slate-900">{formatCurrency(subtotal)}</p>
+      {/* Mobile Sticky Floating Bar (sits cleanly above global MobileBottomNav) */}
+      <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 px-3.5 py-2.5 bg-white/95 backdrop-blur-md border-t border-slate-200/90 lg:hidden z-40 shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
+        <div className="flex items-center justify-between gap-3 max-w-lg mx-auto">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold text-slate-500 truncate">
+              {mobileMissingStep ? (
+                <span className="text-amber-600 font-black">{mobileMissingStep}</span>
+              ) : (
+                <span>
+                  {lines.length} {lines.length === 1 ? 'Item' : 'Items'} • {totalQty} Pcs
+                  {totalFreeQty > 0 ? ` (+${totalFreeQty} Free)` : ''}
+                </span>
+              )}
+            </p>
+            <p className="text-base font-black text-slate-900 truncate">{formatCurrency(subtotal)}</p>
           </div>
           <button
             type="button"
             onClick={handleConfirmAndDispatch}
             disabled={isSaving || !isFormValid}
-            className="flex-1 max-w-[220px] py-3 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md disabled:opacity-40"
+            className="shrink-0 min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md disabled:opacity-40 active:scale-98"
           >
             {isSaving ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            <span>{isSaving ? 'Processing...' : 'Confirm Dispatch'}</span>
+            <span>{isSaving ? 'Processing...' : 'Confirm'}</span>
           </button>
         </div>
       </div>
